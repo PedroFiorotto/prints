@@ -1,0 +1,848 @@
+/* ==========================================================================
+   CLOUD PRINTS • Neo-90s Pixel OS Stylesheet & Interactive Motion System
+   ========================================================================== */
+
+:root {
+  --navy-dark: #141236;
+  --navy-grid: #232052;
+  --orange-accent: #f37335;
+  --cream-bg: #f7ebd5;
+  --cream-dark: #e8d9bd;
+  --teal-accent: #20b2aa;
+  --teal-dark: #16857f;
+  --purple-os: #593e99;
+  --purple-dark: #3d2870;
+  --yellow-accent: #f7c548;
+  --ink-black: #11111e;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'IBM Plex Mono', monospace;
+  background-color: var(--navy-dark);
+  color: var(--ink-black);
+  overflow-x: hidden;
+  margin: 0;
+}
+
+.font-pixel {
+  font-family: 'Press Start 2P', monospace;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ==========================================================================
+   1. BACKGROUNDS & PATTERNS
+   ========================================================================== */
+
+@keyframes cloudGridDrift {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 18px 18px, 18px 18px;
+  }
+}
+
+.bg-cloud-grid {
+  background-color: var(--navy-dark);
+  background-image:
+    linear-gradient(to right, var(--navy-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--navy-grid) 1px, transparent 1px);
+  background-size: 18px 18px;
+  animation: cloudGridDrift 16s linear infinite;
+}
+
+@keyframes tealPatternDrift {
+  0% {
+    background-position: 14px 0, 14px 0, 0 0, 0 0;
+  }
+  100% {
+    background-position: 42px 28px, 42px 28px, 28px 28px, 28px 28px;
+  }
+}
+
+.bg-teal-pattern {
+  background-color: var(--teal-accent);
+  background-image:
+    linear-gradient(135deg, rgba(17, 17, 30, 0.08) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(17, 17, 30, 0.08) 25%, transparent 25%),
+    linear-gradient(45deg, rgba(17, 17, 30, 0.08) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(17, 17, 30, 0.08) 25%, transparent 25%);
+  background-position: 14px 0, 14px 0, 0 0, 0 0;
+  background-size: 28px 28px;
+  background-repeat: repeat;
+  animation: tealPatternDrift 26s linear infinite;
+}
+
+/* ==========================================================================
+   2. NEO-90s OS WINDOWS, SHADOWS & TACTILE BUTTONS
+   ========================================================================== */
+
+.pixel-shadow {
+  box-shadow: 4px 4px 0px var(--ink-black);
+}
+
+.pixel-shadow-sm {
+  box-shadow: 2px 2px 0px var(--ink-black);
+}
+
+.os-window {
+  background-color: var(--cream-bg);
+  border: 3px solid var(--ink-black);
+  box-shadow: 5px 5px 0px var(--ink-black);
+  transition: box-shadow 0.2s ease;
+}
+
+.os-titlebar {
+  background-color: var(--purple-os);
+  background-image: linear-gradient(90deg, var(--purple-os) 0%, #6849b0 60%, var(--purple-dark) 100%);
+  color: #ffffff;
+  border-bottom: 3px solid var(--ink-black);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.os-btn {
+  width: 22px;
+  height: 22px;
+  color: var(--ink-black);
+  border: 2px solid var(--ink-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.os-btn,
+button.os-btn {
+  background-color: var(--cream-bg);
+}
+
+.os-btn:hover {
+  background-color: var(--yellow-accent);
+  transform: translate(-1px, -1px);
+}
+
+.os-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.btn-cloud {
+  border: 2px solid var(--ink-black);
+  box-shadow: 4px 4px 0px var(--ink-black);
+  transition:
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.14s ease,
+    filter 0.14s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn-cloud:hover:not(:disabled) {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5.5px 5.5px 0px var(--ink-black);
+}
+
+.btn-cloud:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px var(--ink-black);
+}
+
+.btn-cloud:focus-visible,
+.os-btn:focus-visible,
+.hours-step-btn:focus-visible,
+.filter-chip:focus-visible,
+.star-btn:focus-visible,
+.fav-btn:focus-visible {
+  outline: 2px dashed var(--yellow-accent);
+  outline-offset: 2px;
+}
+
+.btn-cloud:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dropzone-active {
+  background-color: #ffe9b8 !important;
+  border-color: var(--orange-accent) !important;
+  transform: scale(1.008);
+  box-shadow: 0 0 0 3px rgba(243, 115, 53, 0.25);
+}
+
+/* ==========================================================================
+   3. SEGMENTED CLOUD PROGRESS BAR
+   ========================================================================== */
+
+@keyframes segmentStripePulse {
+  0% {
+    background-position: 0 0;
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.12);
+  }
+  100% {
+    background-position: 12px 0;
+    filter: brightness(1);
+  }
+}
+
+.cloud-progress-track {
+  background-color: var(--ink-black);
+  border: 2px solid var(--ink-black);
+  padding: 3px;
+  height: 24px;
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.cloud-progress-segment {
+  flex: 1;
+  height: 100%;
+  background-color: #262645;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.cloud-progress-segment.filled {
+  background-color: var(--teal-accent);
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.24) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(255, 255, 255, 0.24) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 12px 12px;
+  animation: segmentStripePulse 0.85s linear infinite;
+}
+
+.cloud-progress-segment.filled:nth-child(3n) {
+  background-color: var(--yellow-accent);
+}
+
+/* ==========================================================================
+   4. VIEW ENTRANCE, GAME CARDS & DIAGONAL COVER SHEEN
+   ========================================================================== */
+
+@keyframes viewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-view-enter {
+  animation: viewEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gameCardEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.game-card {
+  position: relative;
+  box-shadow: 4px 4px 0px var(--ink-black);
+  animation: gameCardEntrance 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 45ms);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease;
+  will-change: transform, box-shadow;
+}
+
+.game-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 8px 8px 0px var(--ink-black);
+}
+
+.game-card:active {
+  transform: translateY(-2px);
+  box-shadow: 4px 4px 0px var(--ink-black);
+}
+
+/* Works both when .cover-shine is an empty overlay child OR a wrapper around <img> */
+.cover-shine:empty {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cover-shine:not(:empty) {
+  position: relative;
+  overflow: hidden;
+}
+
+.cover-shine::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: -140%;
+  width: 65%;
+  height: 150%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 15%,
+    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0) 85%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  z-index: 2;
+  transition: left 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.game-card:hover .cover-shine::after,
+.cover-shine:hover::after {
+  left: 155%;
+}
+
+/* ==========================================================================
+   5. MODALS, TOASTS, LOGO FLOAT, MASCOT & COUNTER POP
+   ========================================================================== */
+
+@keyframes modalBackdropFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes modalWindowPop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.93);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-backdrop-anim {
+  animation: modalBackdropFade 0.2s ease-out both;
+}
+
+.modal-window-anim {
+  animation: modalWindowPop 0.26s cubic-bezier(0.34, 1.45, 0.64, 1) both;
+}
+
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(48px) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(-4px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes toastSlideOut {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(44px) scale(0.95);
+  }
+}
+
+.toast-item {
+  animation: toastSlideIn 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.toast-exit,
+.toast-item.toast-exit {
+  animation: toastSlideOut 0.22s ease-in forwards;
+}
+
+@keyframes floatCloud {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.float-cloud {
+  animation: floatCloud 3s ease-in-out infinite;
+}
+
+@keyframes mascotBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes mascotHappyJump {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translateY(-11px) rotate(-7deg) scale(1.08);
+  }
+  50% {
+    transform: translateY(-14px) rotate(7deg) scale(1.1);
+  }
+  75% {
+    transform: translateY(-4px) rotate(-3deg) scale(1.03);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.mascot-bob {
+  animation: mascotBob 2.2s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.mascot-jump,
+.mascot-bob.mascot-jump {
+  animation: mascotHappyJump 0.52s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: bottom center;
+}
+
+@keyframes statPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.24);
+    color: var(--teal-dark);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.stat-pop {
+  display: inline-block;
+  animation: statPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ==========================================================================
+   6. PLAYTIME TRACKER CONTROLS (.hours-badge, .hours-panel, .hours-step-btn)
+   ========================================================================== */
+
+.hours-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--navy-dark);
+  color: var(--yellow-accent);
+  border: 2px solid var(--ink-black);
+  padding: 2px 7px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 2px 2px 0px var(--ink-black);
+}
+
+.hours-panel {
+  background-color: #fffdf7;
+  border: 2px solid var(--ink-black);
+  padding: 12px 14px;
+  box-shadow: 3px 3px 0px var(--ink-black);
+}
+
+.hours-panel input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.hours-panel input[type="number"]::-webkit-outer-spin-button,
+.hours-panel input[type="number"]::-webkit-inner-spin-button {
+  margin: 0;
+}
+
+.hours-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-black);
+  padding: 4px 9px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 2px solid var(--ink-black);
+  box-shadow: 2px 2px 0px var(--ink-black);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    background-color 0.12s ease;
+}
+
+.hours-step-btn,
+button.hours-step-btn {
+  background-color: var(--cream-bg);
+}
+
+.hours-step-btn:hover:not(:disabled) {
+  background-color: var(--yellow-accent);
+  color: var(--ink-black);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px var(--ink-black);
+}
+
+.hours-step-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px var(--ink-black);
+}
+
+.hours-step-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   7. STATUS PILLS, STAR RATING, FAVORITE HEART & FILTER CHIPS
+   ========================================================================== */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: var(--cream-dark);
+  color: var(--ink-black);
+  padding: 2px 7px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  border: 2px solid var(--ink-black);
+  box-shadow: 2px 2px 0px var(--ink-black);
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* PLAYING */
+.status-pill.PLAYING,
+.status-pill.playing,
+.status-pill.status-PLAYING,
+.status-pill.status-playing,
+.status-pill.is-playing,
+.status-pill[data-status="PLAYING" i] {
+  background-color: var(--teal-accent);
+  color: var(--ink-black);
+}
+
+/* COMPLETED */
+.status-pill.COMPLETED,
+.status-pill.completed,
+.status-pill.status-COMPLETED,
+.status-pill.status-completed,
+.status-pill.is-completed,
+.status-pill[data-status="COMPLETED" i] {
+  background-color: var(--yellow-accent);
+  color: var(--ink-black);
+}
+
+/* MASTERED */
+.status-pill.MASTERED,
+.status-pill.mastered,
+.status-pill.status-MASTERED,
+.status-pill.status-mastered,
+.status-pill.is-mastered,
+.status-pill[data-status="MASTERED" i] {
+  background-color: var(--purple-os);
+  color: #fffdf7;
+}
+
+/* PAUSED */
+.status-pill.PAUSED,
+.status-pill.paused,
+.status-pill.status-PAUSED,
+.status-pill.status-paused,
+.status-pill.is-paused,
+.status-pill[data-status="PAUSED" i] {
+  background-color: var(--orange-accent);
+  color: var(--ink-black);
+}
+
+/* BACKLOG */
+.status-pill.BACKLOG,
+.status-pill.backlog,
+.status-pill.status-BACKLOG,
+.status-pill.status-backlog,
+.status-pill.is-backlog,
+.status-pill[data-status="BACKLOG" i] {
+  background-color: var(--cream-dark);
+  color: var(--ink-black);
+}
+
+/* Interactive 1-5 Star Rating */
+.star-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 2px;
+  color: #b7a98e;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.14s ease;
+}
+
+.star-btn:hover {
+  transform: scale(1.24);
+  color: var(--yellow-accent);
+}
+
+.star-btn:active {
+  transform: scale(0.92);
+}
+
+.star-btn.is-filled,
+.star-btn.active,
+.star-btn[aria-pressed="true"] {
+  color: var(--yellow-accent);
+  text-shadow: 1px 1px 0px var(--ink-black);
+  filter: drop-shadow(1px 1px 0px rgba(17, 17, 30, 0.85));
+}
+
+/* Favorite Heart Toggle */
+@keyframes heartPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.36);
+  }
+  65% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--ink-black);
+  border: 2px solid var(--ink-black);
+  padding: 3px 7px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.fav-btn,
+button.fav-btn {
+  background-color: #fffdf7;
+}
+
+.fav-btn:hover {
+  transform: scale(1.08);
+}
+
+.fav-btn.is-active,
+.fav-btn.active,
+.fav-btn[aria-pressed="true"] {
+  background-color: #ffe4e6;
+  color: #e11d48;
+  border-color: var(--ink-black);
+  animation: heartPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Library & Gallery Filter Chips */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-black);
+  padding: 5px 11px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 2px solid var(--ink-black);
+  box-shadow: 2px 2px 0px var(--ink-black);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.filter-chip,
+button.filter-chip {
+  background-color: #fffdf7;
+}
+
+.filter-chip:hover {
+  background-color: #fff3d6;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px var(--ink-black);
+}
+
+.filter-chip:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px var(--ink-black);
+}
+
+.filter-chip.is-active,
+.filter-chip.active,
+.filter-chip[aria-pressed="true"] {
+  background-color: var(--yellow-accent);
+  color: var(--ink-black);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px var(--ink-black);
+}
+
+/* ==========================================================================
+   8. CUSTOM SCROLLBAR & OPTIONAL CRT SCANLINE OVERLAY
+   ========================================================================== */
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--navy-dark);
+  border-left: 2px solid var(--ink-black);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--purple-os);
+  border: 2px solid var(--ink-black);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--orange-accent);
+}
+
+/* Optional CRT Scanlines — completely off unless body has .crt-enabled */
+body.crt-enabled::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(17, 17, 30, 0) 0px,
+      rgba(17, 17, 30, 0) 2px,
+      rgba(17, 17, 30, 0.11) 3px,
+      rgba(17, 17, 30, 0.11) 4px
+    ),
+    radial-gradient(
+      circle at center,
+      rgba(17, 17, 30, 0) 68%,
+      rgba(17, 17, 30, 0.18) 100%
+    );
+}
+
+/* ==========================================================================
+   9. ACCESSIBILITY: REDUCED MOTION
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .bg-cloud-grid,
+  .bg-teal-pattern,
+  .float-cloud,
+  .mascot-bob,
+  .cloud-progress-segment.filled {
+    animation: none !important;
+  }
+
+  .cover-shine::after {
+    display: none;
+  }
+}

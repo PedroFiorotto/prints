@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLOUD PRINTS • Seus Prints de Jogos na Nuvem</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+
+  <!-- Google Fonts: Press Start 2P & IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Press+Start+2P&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Cloud Prints Styles & Animations -->
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- NAVBAR SUPERIOR CLOUD PRINTS                                          -->
+  <!-- ===================================================================== -->
+  <header class="bg-cloud-grid border-b-[3px] border-[#11111e] sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between py-2.5 gap-2.5">
+        <!-- Logo Pixel Cloud-Controller -->
+        <a href="#home" id="nav-logo" class="flex items-center gap-2.5 group">
+          <div class="w-10 h-10 bg-[#232052] border-2 border-[#20b2aa] flex items-center justify-center pixel-shadow-sm group-hover:scale-105 transition-transform">
+            <svg width="28" height="28" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" class="pixelated float-cloud" aria-hidden="true">
+              <!-- Silhueta de Nuvem Pixelada -->
+              <rect x="6" y="3" width="6" height="2" fill="#7ff2f0" />
+              <rect x="4" y="5" width="11" height="2" fill="#20b2aa" />
+              <rect x="5" y="5" width="4" height="1" fill="#7ff2f0" />
+              <rect x="2" y="7" width="16" height="6" fill="#20b2aa" />
+              <rect x="3" y="13" width="14" height="2" fill="#16857f" />
+              <!-- D-Pad Esquerdo no interior da nuvem -->
+              <rect x="5" y="8" width="1" height="4" fill="#141236" />
+              <rect x="4" y="9.5" width="3" height="1" fill="#141236" />
+              <!-- Botões A/B Direitos -->
+              <rect x="13" y="8.5" width="1.5" height="1.5" fill="#f7c548" />
+              <rect x="15" y="10" width="1.5" height="1.5" fill="#f37335" />
+              <!-- Brilho lateral -->
+              <rect x="1" y="10" width="1" height="2" fill="#f7c548" />
+              <rect x="18" y="9" width="1" height="2" fill="#f37335" />
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <span class="font-pixel text-[10px] sm:text-xs text-[#20b2aa] block tracking-wider">CLOUD</span>
+            <span class="font-pixel text-[10px] sm:text-xs text-[#f7ebd5] block tracking-wider">PRINTS</span>
+          </div>
+        </a>
+
+        <!-- Busca Rápida -->
+        <div class="order-3 lg:order-2 w-full lg:w-auto lg:flex-1 max-w-md">
+          <input
+            id="search-games-input"
+            type="text"
+            placeholder="Buscar jogo, plataforma ou nota..."
+            aria-label="Buscar jogo ou plataforma"
+            class="w-full px-3 py-1.5 bg-[#f7ebd5] text-[#11111e] border-2 border-[#11111e] text-xs font-semibold placeholder-[#593e99]/75 focus:outline-none focus:bg-white"
+          />
+        </div>
+
+        <!-- Ações Rápidas: Estatísticas, CRT, Sync, Novo Jogo -->
+        <div class="order-2 lg:order-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="btn-open-stats"
+            class="btn-cloud px-2.5 py-1.5 bg-[#f7ebd5] text-[#11111e] font-bold text-[11px] sm:text-xs"
+            title="Abrir painel de estatísticas e ranking de horas jogadas"
+          >
+            📊 <span class="hidden sm:inline">ESTATÍSTICAS</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-toggle-crt"
+            class="btn-cloud px-2 py-1.5 bg-[#232052] text-[#f7ebd5] font-bold text-[11px] sm:text-xs"
+            title="Alternar filtro sutil de linhas CRT"
+            aria-pressed="false"
+          >
+            📺 <span class="hidden xl:inline">CRT</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-open-sync"
+            class="btn-cloud flex items-center gap-1.5 px-2.5 py-1.5 bg-[#232052] text-[#f7ebd5] font-bold text-[11px] sm:text-xs"
+            title="Configurar sincronização na nuvem entre celular e PC"
+          >
+            <span id="header-sync-dot" class="w-2.5 h-2.5 bg-[#f7c548] inline-block border border-[#11111e]"></span>
+            <span id="header-sync-text">MODO LOCAL</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-open-new-game-nav"
+            class="btn-cloud px-3 py-1.5 bg-[#f37335] text-[#11111e] font-bold text-[11px] sm:text-xs tracking-wider"
+          >
+            + NOVO JOGO
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Faixa Laranja de Status e Contadores Globais -->
+  <div class="bg-[#f37335] text-[#11111e] border-b-[3px] border-[#11111e]">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+      <div class="flex items-center gap-2">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" class="pixelated flex-shrink-0" aria-hidden="true">
+          <rect x="4" y="1" width="8" height="14" fill="#f7c548" stroke="#11111e" stroke-width="1"/>
+          <rect x="2" y="3" width="12" height="10" fill="#f7c548" stroke="#11111e" stroke-width="1"/>
+          <rect x="5" y="5" width="2" height="2" fill="#11111e"/>
+          <rect x="9" y="5" width="2" height="2" fill="#11111e"/>
+          <rect x="4" y="9" width="2" height="2" fill="#11111e"/>
+          <rect x="6" y="11" width="4" height="1" fill="#11111e"/>
+          <rect x="10" y="9" width="2" height="2" fill="#11111e"/>
+        </svg>
+        <span id="banner-status-text">Clique em uma capa para ver prints ou registrar horas jogadas</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-[11px]">
+        <span class="px-2 py-0.5 bg-[#f7ebd5] border border-[#11111e]">
+          <strong id="stat-total-games">0</strong> JOGOS
+        </span>
+        <span class="px-2 py-0.5 bg-[#f7ebd5] border border-[#11111e]">
+          <strong id="stat-total-prints">0</strong> PRINTS
+        </span>
+        <span class="px-2 py-0.5 bg-[#f7c548] border border-[#11111e]">
+          ⏱ <strong id="stat-total-hours">0h</strong> JOGADAS
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aviso de Regras Firestore (só aparece se der permission-denied no projeto do usuário) -->
+  <div id="permission-warning-banner" class="hidden bg-[#f7c548] text-[#11111e] border-b-[3px] border-[#11111e] px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs font-bold">
+      <div>
+        ⚠️ <strong>Permissão negada no seu Firestore!</strong> O app entrou em <strong>MODO LOCAL</strong> para não travar.
+        No Firebase Console → Firestore → Regras, libere leitura/escrita em modo teste:
+        <code class="bg-[#11111e] text-[#f7c548] px-1.5 py-0.5 ml-1">allow read, write: if true;</code>
+      </div>
+      <button type="button" id="btn-close-permission-warning" class="btn-cloud px-2.5 py-1 bg-[#f7ebd5] text-[10px]">
+        FECHAR
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: PÁGINA INICIAL — BIBLIOTECA DE CAPAS VERTICAIS (2:3)          -->
+  <!-- ===================================================================== -->
+  <main id="home-view" class="flex-1 bg-cloud-grid py-5 sm:py-8 anim-view-enter">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+
+      <!-- Janela Principal: MEUS_JOGOS.EXE -->
+      <section class="os-window">
+        <div class="os-titlebar">
+          <span class="font-pixel text-[9px] sm:text-xs tracking-wider truncate">MEUS_JOGOS.EXE • BIBLIOTECA NA NUVEM</span>
+          <div class="flex items-center gap-1.5">
+            <span class="os-btn">-</span>
+            <span class="os-btn">□</span>
+            <span class="os-btn">×</span>
+          </div>
+        </div>
+
+        <div class="p-3.5 sm:p-6 space-y-4">
+          <!-- Toolbar da Biblioteca: Busca + Chips de Filtro + Ordenação -->
+          <div class="bg-[#e8d9bd]/75 border-2 border-[#11111e] p-3 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <!-- Busca sincronizada na toolbar -->
+              <div class="relative flex-1 max-w-md">
+                <input
+                  id="library-search-input"
+                  type="text"
+                  placeholder="Filtrar por título, plataforma ou notas..."
+                  class="w-full pl-3 pr-8 py-1.5 bg-white text-[#11111e] border-2 border-[#11111e] text-xs font-semibold focus:outline-none"
+                />
+                <button
+                  type="button"
+                  id="btn-clear-search"
+                  class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-[#593e99] hover:text-[#f37335]"
+                  title="Limpar busca"
+                >
+                  ×
+                </button>
+              </div>
+
+              <!-- Ordenação -->
+              <div class="flex items-center gap-2">
+                <label for="sort-games-select" class="text-[11px] font-bold text-[#11111e] whitespace-nowrap">ORDENAR:</label>
+                <select
+                  id="sort-games-select"
+                  class="px-2.5 py-1.5 bg-white text-[#11111e] border-2 border-[#11111e] text-xs font-bold focus:outline-none"
+                >
+                  <option value="recent">Recentes</option>
+                  <option value="hours">Mais Horas Jogadas</option>
+                  <option value="prints">Mais Prints</option>
+                  <option value="rating">Melhor Nota</option>
+                  <option value="alpha">Nome A–Z</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Filter Chips -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="library-filter-chips" class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-filter="ALL" class="filter-chip is-active">Todos</button>
+                <button type="button" data-filter="FAVORITES" class="filter-chip">♥ Favoritos</button>
+                <button type="button" data-filter="PLAYING" class="filter-chip">🎮 Jogando</button>
+                <button type="button" data-filter="COMPLETED" class="filter-chip">🏆 Zerados</button>
+                <button type="button" data-filter="MASTERED" class="filter-chip">💎 100%</button>
+                <button type="button" data-filter="PAUSED" class="filter-chip">⏸ Pausados</button>
+                <button type="button" data-filter="BACKLOG" class="filter-chip">📌 Backlog</button>
+              </div>
+              <span id="library-results-summary" class="text-[11px] font-bold text-[#593e99]"></span>
+            </div>
+          </div>
+
+          <!-- Grade Responsiva de Capas Verticais (2:3) -->
+          <div id="games-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-6">
+            <div class="col-span-full py-12 text-center">
+              <p class="font-pixel text-xs text-[#593e99] animate-pulse">CARREGANDO CAPAS...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: PÁGINA INDIVIDUAL DO JOGO (#game/<id>)                        -->
+  <!-- ===================================================================== -->
+  <main id="game-view" class="flex-1 hidden bg-teal-pattern py-5 sm:py-8 border-b-[3px] border-[#11111e]">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-6">
+
+      <!-- Barra de Voltar + Ações -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <a href="#home" class="btn-cloud inline-flex items-center gap-2 px-3.5 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs sm:text-sm">
+          <span>← VOLTAR PARA CAPAS</span>
+        </a>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-open-stats-game" class="btn-cloud inline-flex items-center gap-1.5 px-3 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
+            <span>📊 ESTATÍSTICAS</span>
+          </button>
+          <button type="button" id="btn-open-sync-game" class="btn-cloud inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#141236] text-[#f7c548] font-bold text-xs">
+            <span>☁️ SINCRONIZAR DISPOSITIVOS</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cabeçalho do Jogo (Janela OS com Capa Vertical 2:3 + Painel de Horas Jogadas) -->
+      <section class="os-window">
+        <div class="os-titlebar">
+          <span id="game-window-title" class="font-pixel text-[9px] sm:text-xs truncate">CARREGANDO JOGO...</span>
+          <div class="flex items-center gap-1.5">
+            <span class="os-btn">-</span>
+            <span class="os-btn">□</span>
+            <a href="#home" class="os-btn hover:bg-[#f37335]" title="Fechar janela">×</a>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-6 flex flex-col md:flex-row gap-5 items-center md:items-start">
+          <!-- Capa Vertical do Jogo (Proporção 2:3) -->
+          <div class="relative w-40 sm:w-48 flex-shrink-0 bg-[#141236] border-[3px] border-[#11111e] pixel-shadow overflow-hidden group">
+            <img id="game-detail-cover" src="" alt="Capa vertical do jogo" class="w-full aspect-[2/3] object-cover block" />
+            <div class="cover-shine pointer-events-none"></div>
+            <button
+              type="button"
+              id="btn-fav-current-game"
+              class="fav-btn absolute top-2 left-2"
+              title="Favoritar este jogo"
+              aria-label="Favoritar este jogo"
+            >
+              ♥
+            </button>
+          </div>
+
+          <!-- Informações, Horas Jogadas & Ações -->
+          <div class="flex-1 text-center md:text-left space-y-3.5 w-full">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
+                <span id="game-detail-platform" class="inline-block px-2.5 py-1 bg-[#593e99] text-[#f7c548] border-2 border-[#11111e] text-[11px] font-bold tracking-wider">
+                  PLATAFORMA
+                </span>
+                <span id="game-detail-status" class="status-pill" data-status="PLAYING">
+                  🎮 JOGANDO
+                </span>
+                <select
+                  id="game-detail-status-select"
+                  aria-label="Alterar status do jogo"
+                  class="px-2 py-1 bg-white text-[#11111e] border-2 border-[#11111e] text-[11px] font-bold focus:outline-none cursor-pointer"
+                  title="Mudar status rapidamente"
+                >
+                  <option value="PLAYING">🎮 JOGANDO</option>
+                  <option value="COMPLETED">🏆 ZERADO</option>
+                  <option value="MASTERED">💎 100% / PLATINA</option>
+                  <option value="PAUSED">⏸ PAUSADO</option>
+                  <option value="BACKLOG">📌 BACKLOG</option>
+                </select>
+                <div id="game-detail-stars" class="inline-flex items-center gap-0.5 bg-[#fffdf7] px-2 py-0.5 border-2 border-[#11111e]" title="Avaliar de 1 a 5 estrelas"></div>
+              </div>
+
+              <h1 id="game-detail-name" class="font-pixel text-sm sm:text-xl text-[#11111e] leading-snug">
+                Nome do Jogo
+              </h1>
+            </div>
+
+            <!-- Diário / Notas do Jogo -->
+            <div id="game-detail-notes-box" class="hidden bg-[#fffdf7] border-2 border-[#11111e] p-2.5 text-left">
+              <span class="block text-[10px] font-bold text-[#593e99] uppercase tracking-wider mb-0.5">📝 DIÁRIO / NOTAS:</span>
+              <p id="game-detail-notes" class="text-xs text-[#11111e] font-medium whitespace-pre-line"></p>
+            </div>
+
+            <!-- Painel Interativo: HORAS JOGADAS (.hours-panel) -->
+            <div class="hours-panel text-left">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div>
+                  <span class="font-pixel text-[9px] sm:text-[10px] text-[#593e99] block">TEMPO DE JOGO REGISTRADO</span>
+                  <span class="text-[11px] font-semibold text-[#11111e]/80">Adicione uma sessão rápida ou defina o total exato:</span>
+                </div>
+                <span id="game-detail-hours" class="hours-badge text-xs sm:text-sm">⏱ 0h</span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Botões rápidos de ajuste de horas -->
+                <div id="hours-quick-steps" class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-hours-step="-1" class="hours-step-btn" title="Subtrair 1 hora">-1h</button>
+                  <button type="button" data-hours-step="0.5" class="hours-step-btn" title="Adicionar 30 minutos">+0.5h</button>
+                  <button type="button" data-hours-step="1" class="hours-step-btn" title="Adicionar 1 hora">+1h</button>
+                  <button type="button" data-hours-step="5" class="hours-step-btn" title="Adicionar 5 horas">+5h</button>
+                </div>
+
+                <!-- Entrada exata inline + Salvar -->
+                <div class="flex items-center gap-1.5 ml-auto w-full sm:w-auto">
+                  <input
+                    id="game-hours-inline-input"
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="99999"
+                    placeholder="Ex: 42.5"
+                    aria-label="Definir total exato de horas jogadas"
+                    class="w-28 flex-1 sm:flex-initial px-2.5 py-1.5 bg-white text-[#11111e] border-2 border-[#11111e] text-xs font-bold focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    id="btn-save-inline-hours"
+                    class="btn-cloud px-3 py-1.5 bg-[#20b2aa] text-[#11111e] font-bold text-xs"
+                  >
+                    SALVAR
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Contadores do Jogo + Modo -->
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs font-bold">
+              <span class="px-3 py-1 bg-[#e8d9bd] border-2 border-[#11111e]">
+                📸 <span id="game-detail-count">0</span> PRINTS SALVOS
+              </span>
+              <span id="game-detail-mode-badge" class="px-3 py-1 bg-[#e8d9bd] border-2 border-[#11111e]">
+                💾 MODO LOCAL
+              </span>
+            </div>
+
+            <!-- Botões de Ação do Jogo -->
+            <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
+              <button type="button" id="btn-scroll-upload" class="btn-cloud px-4 py-2 bg-[#f37335] text-[#11111e] font-bold text-xs sm:text-sm tracking-wider">
+                + ENVIAR PRINTS
+              </button>
+              <button type="button" id="btn-edit-current-game" class="btn-cloud px-3.5 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
+                ✎ EDITAR JOGO
+              </button>
+              <button type="button" id="btn-delete-current-game" class="btn-cloud px-3.5 py-2 bg-[#141236] text-[#f37335] font-bold text-xs">
+                🗑 EXCLUIR JOGO
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Área de Upload de Prints (Suporta Clique, Drag & Drop e Ctrl+V) -->
+      <section id="upload-section" class="os-window">
+        <div class="os-titlebar">
+          <span class="font-pixel text-[9px] sm:text-xs">TRANSFER_FILES.EXE • ENVIAR PRINTS</span>
+          <span class="os-btn">▲</span>
+        </div>
+
+        <div class="p-4 sm:p-6 space-y-4">
+          <!-- Dropzone -->
+          <div
+            id="upload-dropzone"
+            class="border-[3px] border-dashed border-[#11111e] bg-[#fffdf7] p-5 sm:p-7 text-center cursor-pointer transition-colors hover:bg-[#fff6df]"
+          >
+            <input id="screenshot-file-input" type="file" accept="image/*" multiple class="hidden" />
+            <div class="flex flex-col items-center gap-2">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" class="pixelated" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" fill="#20b2aa" stroke="#11111e" stroke-width="2"/>
+                <circle cx="9" cy="10" r="2" fill="#f7c548"/>
+                <polygon points="5,17 11,11 15,15 17,13 20,17" fill="#141236"/>
+              </svg>
+              <p class="font-pixel text-[10px] sm:text-xs text-[#11111e] leading-relaxed">
+                TOQUE, ARRASTE OU COLE COM CTRL+V SEUS PRINTS AQUI
+              </p>
+              <p class="text-[11px] sm:text-xs text-[#593e99] font-semibold">
+                Múltiplas imagens (PNG, JPG, WEBP) • Suporte a área de transferência (Ctrl+V) • Compressão automática
+              </p>
+              <div id="selected-files-badge" class="hidden mt-1 px-3 py-1 bg-[#f7c548] border-2 border-[#11111e] text-xs font-bold">
+                0 arquivo(s) na fila
+              </div>
+            </div>
+          </div>
+
+          <!-- Tira de Pré-visualização de Miniaturas na Fila -->
+          <div id="upload-preview-wrap" class="hidden bg-[#e8d9bd]/70 border-2 border-[#11111e] p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span>FILA DE ENVIO (PRÉ-VISUALIZAÇÃO):</span>
+              <button type="button" id="btn-clear-upload-queue" class="text-[#f37335] hover:underline text-[11px]">
+                Limpar fila
+              </button>
+            </div>
+            <div id="upload-preview-strip" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
+          </div>
+
+          <!-- Metadados do Upload: Legenda + Tag + Horas no Print + Botão Enviar -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+            <div class="md:col-span-4">
+              <label for="screenshot-caption" class="block text-xs font-bold mb-1">LEGENDA OPCIONAL:</label>
+              <input
+                id="screenshot-caption"
+                type="text"
+                maxlength="140"
+                placeholder="Ex: Derrotando o chefe final!"
+                class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-medium focus:outline-none"
+              />
+            </div>
+
+            <div class="md:col-span-3">
+              <label for="screenshot-tag" class="block text-xs font-bold mb-1">CATEGORIA / TAG:</label>
+              <select
+                id="screenshot-tag"
+                class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-bold focus:outline-none"
+              >
+                <option value="GAMEPLAY">🎮 GAMEPLAY</option>
+                <option value="BOSS">💀 BOSS</option>
+                <option value="PAISAGEM">🌄 PAISAGEM</option>
+                <option value="CONQUISTA">🏆 CONQUISTA</option>
+                <option value="HISTÓRIA">📖 HISTÓRIA</option>
+                <option value="ENGRAÇADO">😂 ENGRAÇADO</option>
+                <option value="BUG/GLITCH">👾 BUG/GLITCH</option>
+              </select>
+            </div>
+
+            <div class="md:col-span-2">
+              <label for="screenshot-hours-input" class="block text-xs font-bold mb-1 truncate" title="Horas jogadas no momento do print (opcional)">
+                HORAS NO PRINT (OPC.):
+              </label>
+              <input
+                id="screenshot-hours-input"
+                type="number"
+                step="0.5"
+                min="0"
+                max="99999"
+                placeholder="Ex: 35"
+                class="w-full px-2.5 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-bold focus:outline-none"
+              />
+            </div>
+
+            <div class="md:col-span-3">
+              <button
+                id="btn-start-upload"
+                type="button"
+                class="btn-cloud w-full py-2.5 px-4 bg-[#20b2aa] text-[#11111e] font-bold text-xs sm:text-sm tracking-wider"
+              >
+                ▲ ENVIAR AGORA
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra de Progresso Segmentada -->
+          <div id="upload-progress-container" class="hidden space-y-2 pt-1">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span id="upload-progress-text">COMPRIMINDO E ENVIANDO...</span>
+              <span id="upload-progress-percent" class="font-pixel text-[10px] text-[#593e99]">0%</span>
+            </div>
+            <div id="upload-progress-track" class="cloud-progress-track"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Galeria de Prints do Jogo -->
+      <section class="os-window">
+        <div class="os-titlebar flex-wrap">
+          <span class="font-pixel text-[9px] sm:text-xs">GALERIA_PRINTS.EXE</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="search-prints-input"
+              type="text"
+              placeholder="Buscar legenda..."
+              aria-label="Buscar prints por legenda"
+              class="px-2 py-0.5 bg-white text-[#11111e] border-2 border-[#11111e] text-[11px] font-semibold w-32 sm:w-44 focus:outline-none"
+            />
+            <button
+              type="button"
+              id="filter-fav-prints-btn"
+              class="filter-chip text-[11px]"
+              title="Filtrar apenas prints favoritos"
+            >
+              ♥ FAVORITOS
+            </button>
+            <select id="filter-tag-select" class="bg-[#f7ebd5] text-[#11111e] border-2 border-[#11111e] text-[11px] font-bold px-2 py-0.5 focus:outline-none">
+              <option value="ALL">TODAS AS TAGS</option>
+              <option value="GAMEPLAY">GAMEPLAY</option>
+              <option value="BOSS">BOSS</option>
+              <option value="PAISAGEM">PAISAGEM</option>
+              <option value="CONQUISTA">CONQUISTA</option>
+              <option value="HISTÓRIA">HISTÓRIA</option>
+              <option value="ENGRAÇADO">ENGRAÇADO</option>
+              <option value="BUG/GLITCH">BUG/GLITCH</option>
+            </select>
+            <button
+              type="button"
+              id="btn-gallery-slideshow"
+              class="btn-cloud px-2 py-0.5 bg-[#f7c548] text-[#11111e] text-[11px] font-bold"
+              title="Abrir apresentação automática dos prints"
+            >
+              ▶ SLIDESHOW
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-6">
+          <div id="screenshots-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- RODAPÉ CLOUD PRINTS + MASCOTE INTERATIVO & FILTRO CRT                 -->
+  <!-- ===================================================================== -->
+  <footer class="bg-[#593e99] text-[#f7ebd5] border-t-[3px] border-[#11111e]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="text-center sm:text-left space-y-1">
+        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+          <p class="font-pixel text-[10px] text-[#f7c548]">CLOUD PRINTS • NUVEM &amp; LOCAL</p>
+          <button
+            type="button"
+            id="btn-toggle-crt-footer"
+            class="px-2 py-0.5 bg-[#3d2870] hover:bg-[#232052] text-[#f7ebd5] border border-[#11111e] text-[10px] font-bold cursor-pointer"
+            title="Ativar ou desativar efeito sutil de tela CRT"
+          >
+            📺 CRT: OFF
+          </button>
+        </div>
+        <p class="text-xs text-[#e3defa]">
+          Galeria pessoal de prints e memórias de jogos • GitHub Pages Ready
+        </p>
+      </div>
+
+      <!-- Mascote Cachorrinho Pixelado Interativo -->
+      <button
+        type="button"
+        id="mascot-widget"
+        class="flex items-center gap-2.5 cursor-pointer select-none group text-left focus:outline-none"
+        title="Clique no mascote para dicas!"
+      >
+        <div id="mascot-bubble" class="bg-[#f7ebd5] text-[#11111e] border-2 border-[#11111e] px-2.5 py-1 font-bold text-[10px] sm:text-[11px] max-w-[230px] pixel-shadow-sm">
+          <span class="font-pixel text-[9px]">WOOF!</span>
+        </div>
+        <svg id="mascot-dog-svg" width="40" height="40" viewBox="0 0 20 20" fill="none" class="pixelated mascot-bob flex-shrink-0" aria-hidden="true">
+          <rect x="4" y="3" width="3" height="4" fill="#f37335" stroke="#11111e" stroke-width="1"/>
+          <rect x="13" y="3" width="3" height="4" fill="#f37335" stroke="#11111e" stroke-width="1"/>
+          <rect x="4" y="6" width="12" height="8" fill="#f37335" stroke="#11111e" stroke-width="1"/>
+          <rect x="6" y="10" width="8" height="4" fill="#f7ebd5"/>
+          <rect x="6" y="8" width="2" height="2" fill="#11111e"/>
+          <rect x="12" y="8" width="2" height="2" fill="#11111e"/>
+          <rect x="9" y="10" width="2" height="1.5" fill="#11111e"/>
+          <rect x="6" y="14" width="8" height="5" fill="#f37335" stroke="#11111e" stroke-width="1"/>
+          <rect x="8" y="15" width="4" height="4" fill="#f7ebd5"/>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ADICIONAR / EDITAR JOGO (NOVO_JOGO.EXE / EDITAR_JOGO.EXE)    -->
+  <!-- ===================================================================== -->
+  <div id="game-modal" class="fixed inset-0 z-50 hidden bg-[#11111e]/80 modal-backdrop-anim flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="os-window modal-window-anim w-full max-w-xl my-auto">
+      <div class="os-titlebar">
+        <span id="game-modal-title" class="font-pixel text-[10px] sm:text-xs">NOVO_JOGO.EXE</span>
+        <button type="button" id="btn-close-game-modal" class="os-btn hover:bg-[#f37335]" aria-label="Fechar">×</button>
+      </div>
+
+      <form id="game-form" class="p-4 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+        <input type="hidden" id="game-form-id" />
+        <input type="hidden" id="game-rating-input" value="5" />
+
+        <div class="flex items-end gap-2.5">
+          <div class="flex-1">
+            <label for="game-name-input" class="block text-xs font-bold mb-1">NOME DO JOGO *</label>
+            <input
+              id="game-name-input"
+              type="text"
+              required
+              maxlength="80"
+              placeholder="Ex: Chrono Trigger"
+              class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-sm font-medium focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            id="game-favorite-btn"
+            class="fav-btn h-[38px] px-3"
+            title="Marcar como jogo favorito"
+          >
+            ♥
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="game-platform-input" class="block text-xs font-bold mb-1">PLATAFORMA</label>
+            <input
+              id="game-platform-input"
+              type="text"
+              maxlength="40"
+              placeholder="Ex: PC / Steam, Switch, PS5"
+              class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-sm font-medium focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="game-year-input" class="block text-xs font-bold mb-1">ANO (OPCIONAL)</label>
+            <input
+              id="game-year-input"
+              type="text"
+              maxlength="10"
+              placeholder="Ex: 2024"
+              class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-sm font-medium focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Horas Jogadas + Status + Avaliação -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#e8d9bd]/60 border-2 border-[#11111e] p-3">
+          <div>
+            <label for="game-hours-input" class="block text-xs font-bold mb-1">⏱ HORAS JOGADAS</label>
+            <input
+              id="game-hours-input"
+              type="number"
+              step="0.5"
+              min="0"
+              max="99999"
+              placeholder="Ex: 42.5"
+              class="w-full px-2.5 py-1.5 bg-white border-2 border-[#11111e] text-sm font-bold focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label for="game-status-input" class="block text-xs font-bold mb-1">STATUS DO JOGO</label>
+            <select
+              id="game-status-input"
+              class="w-full px-2 py-1.5 bg-white border-2 border-[#11111e] text-xs font-bold h-[36px] focus:outline-none"
+            >
+              <option value="PLAYING">🎮 JOGANDO</option>
+              <option value="COMPLETED">🏆 ZERADO</option>
+              <option value="MASTERED">💎 100% / PLATINA</option>
+              <option value="PAUSED">⏸ PAUSADO</option>
+              <option value="BACKLOG">📌 BACKLOG</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold">AVALIAÇÃO (1-5 ★)</span>
+              <button type="button" id="btn-clear-form-rating" class="text-[10px] font-bold text-[#593e99] hover:underline">Limpar</button>
+            </div>
+            <div id="game-form-stars" class="flex items-center justify-center gap-1 bg-white border-2 border-[#11111e] px-2 h-[36px]"></div>
+          </div>
+        </div>
+
+        <!-- Notas / Diário Curto -->
+        <div>
+          <label for="game-notes-input" class="block text-xs font-bold mb-1">NOTAS / DIÁRIO CURTO (OPCIONAL)</label>
+          <textarea
+            id="game-notes-input"
+            rows="2"
+            maxlength="400"
+            placeholder="Ex: Build focada em magia, buscando todas as conquistas..."
+            class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs font-medium focus:outline-none"
+          ></textarea>
+        </div>
+
+        <!-- Capa Vertical 2:3 -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold">CAPA VERTICAL (2:3)</label>
+          <div class="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+            <div class="w-28 aspect-[2/3] bg-[#141236] border-2 border-[#11111e] pixel-shadow-sm flex-shrink-0 overflow-hidden">
+              <img id="game-cover-preview" src="" alt="Preview da capa vertical" class="w-full h-full object-cover" />
+            </div>
+            <div class="flex-1 space-y-2.5 w-full">
+              <div>
+                <span class="block text-[11px] font-bold mb-1">1. Enviar imagem do dispositivo:</span>
+                <input
+                  id="game-cover-file"
+                  type="file"
+                  accept="image/*"
+                  class="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:border-2 file:border-[#11111e] file:bg-[#20b2aa] file:text-[#11111e] file:font-bold file:cursor-pointer"
+                />
+              </div>
+              <div>
+                <span class="block text-[11px] font-bold mb-1">2. Ou colar URL da capa:</span>
+                <input
+                  id="game-cover-url-input"
+                  type="url"
+                  placeholder="https://exemplo.com/capa.jpg"
+                  class="w-full px-2.5 py-1.5 bg-white border-2 border-[#11111e] text-xs font-medium focus:outline-none"
+                />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label for="game-cover-theme" class="text-[11px] font-bold">3. Capa pixelada automática:</label>
+                <select id="game-cover-theme" class="px-2 py-1 bg-white border-2 border-[#11111e] text-xs font-bold">
+                  <option value="indigo">Roxo Nuvem</option>
+                  <option value="emerald">Esmeralda</option>
+                  <option value="orange">Laranja Arcade</option>
+                  <option value="teal">Turquesa Cyber</option>
+                  <option value="crimson">Carmesim</option>
+                  <option value="gold">Ouro Clássico</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t-2 border-dashed border-[#11111e]/30">
+          <button type="button" id="btn-cancel-game-modal" class="btn-cloud px-4 py-2 bg-[#e8d9bd] text-[#11111e] font-bold text-xs">
+            CANCELAR
+          </button>
+          <button type="submit" id="btn-save-game" class="btn-cloud px-5 py-2 bg-[#f37335] text-[#11111e] font-bold text-xs tracking-wider">
+            SALVAR JOGO
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: STATS.EXE (PAINEL DE ESTATÍSTICAS E HORAS JOGADAS)           -->
+  <!-- ===================================================================== -->
+  <div id="stats-modal" class="fixed inset-0 z-50 hidden bg-[#11111e]/85 modal-backdrop-anim flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="os-window modal-window-anim w-full max-w-3xl my-auto">
+      <div class="os-titlebar">
+        <span class="font-pixel text-[10px] sm:text-xs">STATS.EXE • PAINEL DE HORAS &amp; CONQUISTAS</span>
+        <button type="button" id="btn-close-stats-modal" class="os-btn hover:bg-[#f37335]" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-5 max-h-[86vh] overflow-y-auto">
+        <!-- KPIs Principais -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-[#fffdf7] border-2 border-[#11111e] p-3 pixel-shadow-sm">
+            <span class="text-[10px] font-bold text-[#593e99] block">TOTAL JOGADO</span>
+            <span id="stats-kpi-hours" class="font-pixel text-sm sm:text-base text-[#11111e] mt-1.5 block">0h</span>
+          </div>
+          <div class="bg-[#fffdf7] border-2 border-[#11111e] p-3 pixel-shadow-sm">
+            <span class="text-[10px] font-bold text-[#593e99] block">MÉDIA / JOGO</span>
+            <span id="stats-kpi-avg" class="font-pixel text-sm sm:text-base text-[#20b2aa] mt-1.5 block">0h</span>
+          </div>
+          <div class="bg-[#fffdf7] border-2 border-[#11111e] p-3 pixel-shadow-sm">
+            <span class="text-[10px] font-bold text-[#593e99] block">BIBLIOTECA</span>
+            <span id="stats-kpi-games" class="font-pixel text-xs sm:text-sm text-[#11111e] mt-1.5 block">0 jogos</span>
+          </div>
+          <div class="bg-[#fffdf7] border-2 border-[#11111e] p-3 pixel-shadow-sm">
+            <span class="text-[10px] font-bold text-[#593e99] block">CAPTURAS</span>
+            <span id="stats-kpi-prints" class="font-pixel text-xs sm:text-sm text-[#f37335] mt-1.5 block">0 prints</span>
+          </div>
+        </div>
+
+        <!-- Top 5 Jogos Mais Jogados -->
+        <div class="bg-[#fffdf7] border-2 border-[#11111e] p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-pixel text-[10px] sm:text-xs text-[#11111e]">🏆 TOP 5 JOGOS MAIS JOGADOS</h3>
+            <span class="text-[11px] font-bold text-[#593e99]">Clique para abrir</span>
+          </div>
+          <div id="stats-top-games" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Progresso por Status + Tags Mais Usadas -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-[#fffdf7] border-2 border-[#11111e] p-4 space-y-2.5">
+            <h3 class="font-pixel text-[10px] text-[#11111e]">📊 STATUS DA COLEÇÃO</h3>
+            <div id="stats-status-breakdown" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-[#fffdf7] border-2 border-[#11111e] p-4 space-y-2.5">
+            <h3 class="font-pixel text-[10px] text-[#11111e]">🏷️ TAGS MAIS REGISTRADAS</h3>
+            <div id="stats-top-tags" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: CLOUD_SYNC.EXE (SINCRONIZAÇÃO GITHUB PAGES + BACKUP)         -->
+  <!-- ===================================================================== -->
+  <div id="sync-modal" class="fixed inset-0 z-50 hidden bg-[#11111e]/85 modal-backdrop-anim flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="os-window modal-window-anim w-full max-w-xl my-auto">
+      <div class="os-titlebar">
+        <span class="font-pixel text-[10px] sm:text-xs">CLOUD_SYNC.EXE • NUVEM &amp; BACKUP</span>
+        <button type="button" id="btn-close-sync-modal" class="os-btn hover:bg-[#f37335]" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="p-4 sm:p-6 space-y-5 max-h-[85vh] overflow-y-auto">
+        <!-- Status Atual -->
+        <div id="sync-status-box" class="p-3.5 border-2 border-[#11111e] bg-[#fffdf7] flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-bold text-[#593e99]">STATUS ATUAL:</p>
+            <p id="sync-modal-status-label" class="font-pixel text-xs text-[#11111e] mt-1">MODO LOCAL (IndexedDB)</p>
+          </div>
+          <span id="sync-modal-badge" class="px-2.5 py-1 bg-[#f7c548] border-2 border-[#11111e] text-[10px] font-bold">
+            LOCAL
+          </span>
+        </div>
+
+        <!-- Painel quando CONECTADO À NUVEM -->
+        <div id="sync-connected-panel" class="hidden space-y-3 p-4 bg-[#e4f7f5] border-2 border-[#11111e]">
+          <p class="text-xs font-bold text-[#11111e]">
+            ✅ Sincronização em tempo real ativa! Envie prints ou atualize horas aqui e veja instantaneamente em outro celular ou PC.
+          </p>
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" id="btn-copy-magic-link" class="btn-cloud px-3.5 py-2 bg-[#20b2aa] text-[#11111e] font-bold text-xs">
+              🔗 COPIAR LINK MÁGICO (1 CLIQUE)
+            </button>
+            <button type="button" id="btn-copy-github-snippet" class="btn-cloud px-3.5 py-2 bg-[#f7c548] text-[#11111e] font-bold text-xs">
+              📋 COPIAR CONFIG P/ GITHUB PAGES
+            </button>
+          </div>
+          <p class="text-[11px] text-[#16857f] font-semibold">
+            Dica: Abra o "Link Mágico" no seu outro dispositivo para conectar automaticamente sem digitar nada.
+          </p>
+          <div class="pt-2 border-t border-[#11111e]/20">
+            <button type="button" id="btn-disconnect-cloud" class="btn-cloud px-3 py-1.5 bg-[#141236] text-[#f37335] font-bold text-[11px]">
+              DESCONECTAR / VOLTAR AO MODO LOCAL
+            </button>
+          </div>
+        </div>
+
+        <!-- Formulário para colar firebaseConfig -->
+        <div id="sync-connect-form" class="space-y-2.5">
+          <label for="firebase-config-textarea" class="block text-xs font-bold">
+            CONECTAR FIREBASE PRÓPRIO (SYNC ENTRE CELULAR E PC):
+          </label>
+          <p class="text-[11px] text-[#593e99] leading-relaxed">
+            Cole abaixo o trecho <code class="bg-white px-1 border border-[#11111e]">const firebaseConfig = { ... }</code> ou JSON copiado do Firebase Console (Firestore).
+          </p>
+          <textarea
+            id="firebase-config-textarea"
+            rows="5"
+            placeholder='const firebaseConfig = {
+  apiKey: "AIzaSy...",
+  authDomain: "seu-app.firebaseapp.com",
+  projectId: "seu-app",
+  appId: "1:123456:web:abcdef"
+};'
+            class="w-full p-2.5 bg-white border-2 border-[#11111e] text-xs font-mono focus:outline-none"
+          ></textarea>
+          <button
+            type="button"
+            id="btn-connect-firebase"
+            class="btn-cloud w-full py-2.5 bg-[#f37335] text-[#11111e] font-bold text-xs tracking-wider"
+          >
+            ☁️ CONECTAR E SINCRONIZAR AGORA
+          </button>
+        </div>
+
+        <!-- Backup Manual (.JSON) -->
+        <div class="pt-4 border-t-2 border-dashed border-[#11111e]/30 space-y-2.5">
+          <p class="text-xs font-bold">BACKUP MANUAL (SEM PRECISAR DE FIREBASE):</p>
+          <p class="text-[11px] text-[#593e99]">
+            Exporte todos os seus jogos, horas jogadas e prints para um arquivo <code>.json</code> e importe em outro dispositivo.
+          </p>
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" id="btn-export-backup" class="btn-cloud px-3.5 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
+              ⬇ EXPORTAR BACKUP (.JSON)
+            </button>
+            <label class="btn-cloud px-3.5 py-2 bg-[#593e99] text-[#f7ebd5] font-bold text-xs inline-block cursor-pointer">
+              ⬆ IMPORTAR BACKUP (.JSON)
+              <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: VISUALIZADOR AVANÇADO DE PRINT (VIEWER.EXE)                  -->
+  <!-- ===================================================================== -->
+  <div id="viewer-modal" class="fixed inset-0 z-50 hidden bg-[#11111e]/90 modal-backdrop-anim flex items-center justify-center p-2 sm:p-5">
+    <div id="viewer-window" class="os-window modal-window-anim w-full max-w-5xl max-h-[96vh] flex flex-col">
+      <div class="os-titlebar flex-wrap">
+        <span id="viewer-title" class="font-pixel text-[10px] sm:text-xs truncate">VIEWER.EXE</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            id="viewer-fav-btn"
+            class="fav-btn text-xs px-2 py-0.5"
+            title="Favoritar print"
+          >
+            ♥ FAVORITAR
+          </button>
+          <button
+            type="button"
+            id="viewer-slideshow-btn"
+            class="btn-cloud px-2 py-0.5 bg-[#f7c548] text-[#11111e] text-[11px] font-bold"
+            title="Slideshow automático (Tecla Espaço)"
+          >
+            ▶ SLIDESHOW
+          </button>
+          <button
+            type="button"
+            id="viewer-zoom-btn"
+            class="btn-cloud px-2 py-0.5 bg-[#f7ebd5] text-[#11111e] text-[11px] font-bold"
+            title="Ampliar / Tela cheia (Tecla F)"
+          >
+            🔍 ZOOM
+          </button>
+          <button type="button" id="btn-close-viewer" class="os-btn hover:bg-[#f37335]" aria-label="Fechar">×</button>
+        </div>
+      </div>
+
+      <!-- Palco da Imagem -->
+      <div id="viewer-stage" class="relative bg-[#141236] flex-1 flex items-center justify-center overflow-auto min-h-[240px] max-h-[64vh] p-2">
+        <button
+          type="button"
+          id="viewer-prev-btn"
+          class="btn-cloud absolute left-2 sm:left-4 z-10 w-10 h-10 bg-[#f7ebd5] text-[#11111e] font-pixel text-xs flex items-center justify-center"
+          title="Anterior (←)"
+        >
+          ◀
+        </button>
+
+        <img id="viewer-img" src="" alt="Print em tela cheia" class="max-w-full max-h-[60vh] object-contain border-2 border-[#593e99] transition-all duration-200" />
+
+        <button
+          type="button"
+          id="viewer-next-btn"
+          class="btn-cloud absolute right-2 sm:right-4 z-10 w-10 h-10 bg-[#f7ebd5] text-[#11111e] font-pixel text-xs flex items-center justify-center"
+          title="Próximo (→)"
+        >
+          ▶
+        </button>
+      </div>
+
+      <!-- Painel Inline de Edição de Legenda / Tag / Horas -->
+      <div id="viewer-edit-panel" class="hidden p-3 bg-[#e8d9bd] border-t-2 border-[#11111e]">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-5">
+            <label for="viewer-edit-caption" class="block text-[11px] font-bold mb-0.5">LEGENDA:</label>
+            <input
+              id="viewer-edit-caption"
+              type="text"
+              maxlength="140"
+              class="w-full px-2.5 py-1.5 bg-white border-2 border-[#11111e] text-xs font-semibold focus:outline-none"
+            />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="viewer-edit-tag" class="block text-[11px] font-bold mb-0.5">TAG:</label>
+            <select
+              id="viewer-edit-tag"
+              class="w-full px-2 py-1.5 bg-white border-2 border-[#11111e] text-xs font-bold focus:outline-none"
+            >
+              <option value="GAMEPLAY">GAMEPLAY</option>
+              <option value="BOSS">BOSS</option>
+              <option value="PAISAGEM">PAISAGEM</option>
+              <option value="CONQUISTA">CONQUISTA</option>
+              <option value="HISTÓRIA">HISTÓRIA</option>
+              <option value="ENGRAÇADO">ENGRAÇADO</option>
+              <option value="BUG/GLITCH">BUG/GLITCH</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="viewer-edit-hours" class="block text-[11px] font-bold mb-0.5">HORAS (⏱):</label>
+            <input
+              id="viewer-edit-hours"
+              type="number"
+              step="0.5"
+              min="0"
+              max="99999"
+              placeholder="Opcional"
+              class="w-full px-2 py-1.5 bg-white border-2 border-[#11111e] text-xs font-bold focus:outline-none"
+            />
+          </div>
+          <div class="sm:col-span-2 flex items-center gap-1.5">
+            <button type="button" id="viewer-edit-save-btn" class="btn-cloud flex-1 py-1.5 px-2 bg-[#20b2aa] text-[#11111e] font-bold text-xs">
+              SALVAR
+            </button>
+            <button type="button" id="viewer-edit-cancel-btn" class="btn-cloud py-1.5 px-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs" title="Cancelar">
+              ×
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rodapé do Viewer -->
+      <div class="p-3.5 sm:p-4 bg-[#f7ebd5] border-t-[3px] border-[#11111e] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <p id="viewer-caption" class="text-xs sm:text-sm font-bold text-[#11111e] break-words">Sem legenda</p>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#593e99]">
+            <span id="viewer-tag" class="px-2 py-0.5 bg-[#f7c548] text-[#11111e] border border-[#11111e]">GAMEPLAY</span>
+            <span id="viewer-hours" class="hidden hours-badge text-[11px]">⏱ 0h</span>
+            <span id="viewer-device" class="px-2 py-0.5 bg-[#20b2aa] text-[#11111e] border border-[#11111e]">DESKTOP</span>
+            <span id="viewer-date"></span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+          <button type="button" id="viewer-edit-toggle-btn" class="btn-cloud px-3 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
+            ✎ EDITAR LEGENDA/TAG
+          </button>
+          <button type="button" id="viewer-download-btn" class="btn-cloud px-3.5 py-2 bg-[#20b2aa] text-[#11111e] font-bold text-xs">
+            ⬇ BAIXAR
+          </button>
+          <button type="button" id="viewer-delete-btn" class="btn-cloud px-3.5 py-2 bg-[#f37335] text-[#11111e] font-bold text-xs">
+            🗑 EXCLUIR
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: CONFIRMAÇÃO (CONFIRMAR.EXE — SEM USAR confirm())             -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden bg-[#11111e]/80 modal-backdrop-anim flex items-center justify-center p-4">
+    <div class="os-window modal-window-anim w-full max-w-sm">
+      <div class="os-titlebar">
+        <span class="font-pixel text-[10px]">CONFIRMAR.EXE</span>
+        <button type="button" id="btn-close-confirm-modal" class="os-btn" aria-label="Fechar">×</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="confirm-message" class="text-xs sm:text-sm font-bold leading-relaxed">Tem certeza?</p>
+        <div class="flex justify-end gap-3">
+          <button type="button" id="btn-cancel-confirm-modal" class="btn-cloud px-4 py-2 bg-[#e8d9bd] text-[#11111e] font-bold text-xs">
+            NÃO
+          </button>
+          <button type="button" id="confirm-yes-btn" class="btn-cloud px-4 py-2 bg-[#f37335] text-[#11111e] font-bold text-xs">
+            SIM, EXCLUIR
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST DE NOTIFICAÇÕES (SEM USAR alert())                              -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Aplicação Principal Cloud Prints (ES Module) -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
