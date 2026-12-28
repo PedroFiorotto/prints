@@ -355,12 +355,64 @@
                   </button>
                 </div>
               </div>
+
+              <!-- Cronômetro de Sessão Ao Vivo (SESSION_TIMER.EXE) -->
+              <div class="session-timer-bar">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-pixel text-[8px] sm:text-[9px] text-[#593e99]">SESSION_TIMER.EXE</span>
+                  <div id="game-session-readout" class="session-timer-readout hidden">
+                    <span id="game-session-dot" class="session-live-dot"></span>
+                    <span id="game-session-clock">00:00:00</span>
+                  </div>
+                  <span id="game-session-hint" class="text-[11px] font-semibold text-[#11111e]/75">
+                    Cronometre a sessão atual e some automaticamente às horas.
+                  </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    id="btn-session-start"
+                    class="btn-cloud px-3 py-1.5 bg-[#f7c548] text-[#11111e] font-bold text-[11px]"
+                    title="Iniciar cronômetro de sessão para este jogo"
+                  >
+                    ▶ JOGANDO AGORA
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-session-pause"
+                    class="hidden btn-cloud px-2.5 py-1.5 bg-[#f7ebd5] text-[#11111e] font-bold text-[11px]"
+                    title="Pausar ou retomar sessão"
+                  >
+                    ⏸ PAUSAR
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-session-stop"
+                    class="hidden btn-cloud px-3 py-1.5 bg-[#20b2aa] text-[#11111e] font-bold text-[11px]"
+                    title="Encerrar sessão e somar tempo às horas jogadas"
+                  >
+                    ■ FINALIZAR &amp; SOMAR
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-session-discard"
+                    class="hidden btn-cloud px-2 py-1.5 bg-[#141236] text-[#f37335] font-bold text-[11px]"
+                    title="Descartar sessão atual sem somar"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- Contadores do Jogo + Modo -->
             <div class="flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs font-bold">
               <span class="px-3 py-1 bg-[#e8d9bd] border-2 border-[#11111e]">
                 📸 <span id="game-detail-count">0</span> PRINTS SALVOS
+              </span>
+              <span class="px-3 py-1 bg-[#e8d9bd] border-2 border-[#11111e]">
+                🕸️ <span id="game-detail-wb-count">0</span> CONEXÕES
               </span>
               <span id="game-detail-mode-badge" class="px-3 py-1 bg-[#e8d9bd] border-2 border-[#11111e]">
                 💾 MODO LOCAL
@@ -371,6 +423,12 @@
             <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
               <button type="button" id="btn-scroll-upload" class="btn-cloud px-4 py-2 bg-[#f37335] text-[#11111e] font-bold text-xs sm:text-sm tracking-wider">
                 + ENVIAR PRINTS
+              </button>
+              <button type="button" id="btn-open-whiteboard-quick" class="btn-cloud px-4 py-2 bg-[#20b2aa] text-[#11111e] font-bold text-xs sm:text-sm tracking-wider">
+                🕸️ WHITEBOARD INFINITA
+              </button>
+              <button type="button" id="btn-open-share-card" class="btn-cloud px-3.5 py-2 bg-[#f7c548] text-[#11111e] font-bold text-xs sm:text-sm">
+                🪪 CARD SHARE
               </button>
               <button type="button" id="btn-edit-current-game" class="btn-cloud px-3.5 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
                 ✎ EDITAR JOGO
@@ -383,158 +441,485 @@
         </div>
       </section>
 
-      <!-- Área de Upload de Prints (Suporta Clique, Drag & Drop e Ctrl+V) -->
-      <section id="upload-section" class="os-window">
-        <div class="os-titlebar">
-          <span class="font-pixel text-[9px] sm:text-xs">TRANSFER_FILES.EXE • ENVIAR PRINTS</span>
-          <span class="os-btn">▲</span>
-        </div>
+      <!-- Abas de Modo do Jogo: Galeria & Upload vs Whiteboard Infinita -->
+      <nav class="game-mode-tabs" aria-label="Modos de visualização do jogo">
+        <button type="button" id="tab-game-gallery" class="game-tab-btn is-active" aria-selected="true">
+          <span>📸 GALERIA &amp; PRINTS</span>
+          <span id="tab-gallery-badge" class="game-tab-badge">0</span>
+        </button>
+        <button type="button" id="tab-game-whiteboard" class="game-tab-btn" aria-selected="false">
+          <span>🕸️ WHITEBOARD INFINITA</span>
+          <span id="tab-wb-badge" class="game-tab-badge">0</span>
+        </button>
+      </nav>
 
-        <div class="p-4 sm:p-6 space-y-4">
-          <!-- Dropzone -->
-          <div
-            id="upload-dropzone"
-            class="border-[3px] border-dashed border-[#11111e] bg-[#fffdf7] p-5 sm:p-7 text-center cursor-pointer transition-colors hover:bg-[#fff6df]"
-          >
-            <input id="screenshot-file-input" type="file" accept="image/*" multiple class="hidden" />
-            <div class="flex flex-col items-center gap-2">
-              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" class="pixelated" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="14" fill="#20b2aa" stroke="#11111e" stroke-width="2"/>
-                <circle cx="9" cy="10" r="2" fill="#f7c548"/>
-                <polygon points="5,17 11,11 15,15 17,13 20,17" fill="#141236"/>
-              </svg>
-              <p class="font-pixel text-[10px] sm:text-xs text-[#11111e] leading-relaxed">
-                TOQUE, ARRASTE OU COLE COM CTRL+V SEUS PRINTS AQUI
-              </p>
-              <p class="text-[11px] sm:text-xs text-[#593e99] font-semibold">
-                Múltiplas imagens (PNG, JPG, WEBP) • Suporte a área de transferência (Ctrl+V) • Compressão automática
-              </p>
-              <div id="selected-files-badge" class="hidden mt-1 px-3 py-1 bg-[#f7c548] border-2 border-[#11111e] text-xs font-bold">
-                0 arquivo(s) na fila
+      <!-- PAINEL A: UPLOAD + GALERIA DE PRINTS -->
+      <div id="game-gallery-pane" class="space-y-6">
+        <!-- Área de Upload de Prints (Suporta Clique, Drag & Drop e Ctrl+V) -->
+        <section id="upload-section" class="os-window">
+          <div class="os-titlebar">
+            <span class="font-pixel text-[9px] sm:text-xs">TRANSFER_FILES.EXE • ENVIAR PRINTS</span>
+            <span class="os-btn">▲</span>
+          </div>
+
+          <div class="p-4 sm:p-6 space-y-4">
+            <!-- Dropzone -->
+            <div
+              id="upload-dropzone"
+              class="border-[3px] border-dashed border-[#11111e] bg-[#fffdf7] p-5 sm:p-7 text-center cursor-pointer transition-colors hover:bg-[#fff6df]"
+            >
+              <input id="screenshot-file-input" type="file" accept="image/*" multiple class="hidden" />
+              <div class="flex flex-col items-center gap-2">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" class="pixelated" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" fill="#20b2aa" stroke="#11111e" stroke-width="2"/>
+                  <circle cx="9" cy="10" r="2" fill="#f7c548"/>
+                  <polygon points="5,17 11,11 15,15 17,13 20,17" fill="#141236"/>
+                </svg>
+                <p class="font-pixel text-[10px] sm:text-xs text-[#11111e] leading-relaxed">
+                  TOQUE, ARRASTE OU COLE COM CTRL+V SEUS PRINTS AQUI
+                </p>
+                <p class="text-[11px] sm:text-xs text-[#593e99] font-semibold">
+                  Múltiplas imagens (PNG, JPG, WEBP) • Suporte a área de transferência (Ctrl+V) • Compressão automática
+                </p>
+                <div id="selected-files-badge" class="hidden mt-1 px-3 py-1 bg-[#f7c548] border-2 border-[#11111e] text-xs font-bold">
+                  0 arquivo(s) na fila
+                </div>
+              </div>
+            </div>
+
+            <!-- Tira de Pré-visualização de Miniaturas na Fila -->
+            <div id="upload-preview-wrap" class="hidden bg-[#e8d9bd]/70 border-2 border-[#11111e] p-3 space-y-2">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span>FILA DE ENVIO (PRÉ-VISUALIZAÇÃO):</span>
+                <button type="button" id="btn-clear-upload-queue" class="text-[#f37335] hover:underline text-[11px]">
+                  Limpar fila
+                </button>
+              </div>
+              <div id="upload-preview-strip" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
+            </div>
+
+            <!-- Metadados do Upload: Legenda + Tag + Horas no Print + Botão Enviar -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+              <div class="md:col-span-4">
+                <label for="screenshot-caption" class="block text-xs font-bold mb-1">LEGENDA OPCIONAL:</label>
+                <input
+                  id="screenshot-caption"
+                  type="text"
+                  maxlength="140"
+                  placeholder="Ex: Derrotando o chefe final!"
+                  class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-medium focus:outline-none"
+                />
+              </div>
+
+              <div class="md:col-span-3">
+                <label for="screenshot-tag" class="block text-xs font-bold mb-1">CATEGORIA / TAG:</label>
+                <select
+                  id="screenshot-tag"
+                  class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-bold focus:outline-none"
+                >
+                  <option value="GAMEPLAY">🎮 GAMEPLAY</option>
+                  <option value="BOSS">💀 BOSS</option>
+                  <option value="PAISAGEM">🌄 PAISAGEM</option>
+                  <option value="CONQUISTA">🏆 CONQUISTA</option>
+                  <option value="HISTÓRIA">📖 HISTÓRIA</option>
+                  <option value="ENGRAÇADO">😂 ENGRAÇADO</option>
+                  <option value="BUG/GLITCH">👾 BUG/GLITCH</option>
+                </select>
+              </div>
+
+              <div class="md:col-span-2">
+                <label for="screenshot-hours-input" class="block text-xs font-bold mb-1 truncate" title="Horas jogadas no momento do print (opcional)">
+                  HORAS NO PRINT (OPC.):
+                </label>
+                <input
+                  id="screenshot-hours-input"
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="99999"
+                  placeholder="Ex: 35"
+                  class="w-full px-2.5 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-bold focus:outline-none"
+                />
+              </div>
+
+              <div class="md:col-span-3">
+                <button
+                  id="btn-start-upload"
+                  type="button"
+                  class="btn-cloud w-full py-2.5 px-4 bg-[#20b2aa] text-[#11111e] font-bold text-xs sm:text-sm tracking-wider"
+                >
+                  ▲ ENVIAR AGORA
+                </button>
+              </div>
+            </div>
+
+            <!-- Barra de Progresso Segmentada -->
+            <div id="upload-progress-container" class="hidden space-y-2 pt-1">
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span id="upload-progress-text">COMPRIMINDO E ENVIANDO...</span>
+                <span id="upload-progress-percent" class="font-pixel text-[10px] text-[#593e99]">0%</span>
+              </div>
+              <div id="upload-progress-track" class="cloud-progress-track"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Galeria de Prints do Jogo com Filtros e Ordenação Completa -->
+        <section id="gallery-section" class="os-window">
+          <div class="os-titlebar flex-wrap">
+            <span class="font-pixel text-[9px] sm:text-xs">GALERIA_PRINTS.EXE</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                id="btn-gallery-open-wb"
+                class="btn-cloud px-2.5 py-0.5 bg-[#20b2aa] text-[#11111e] text-[11px] font-bold"
+                title="Abrir Whiteboard Infinita para conectar pontos das prints"
+              >
+                🕸️ ABRIR WHITEBOARD
+              </button>
+              <button
+                type="button"
+                id="btn-gallery-slideshow"
+                class="btn-cloud px-2.5 py-0.5 bg-[#f7c548] text-[#11111e] text-[11px] font-bold"
+                title="Abrir apresentação automática dos prints"
+              >
+                ▶ SLIDESHOW
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-6 space-y-4">
+            <!-- Barra de Busca, Filtros e Ordenação das Prints -->
+            <div class="bg-[#e8d9bd]/75 border-2 border-[#11111e] p-3 space-y-3">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <!-- Busca por legenda/tag/horas -->
+                <div class="relative flex-1 max-w-md">
+                  <input
+                    id="search-prints-input"
+                    type="text"
+                    placeholder="Buscar print por nome/legenda, tag ou horas..."
+                    aria-label="Buscar prints por legenda"
+                    class="w-full pl-3 pr-8 py-1.5 bg-white text-[#11111e] border-2 border-[#11111e] text-xs font-semibold focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    id="btn-clear-prints-search"
+                    class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-[#593e99] hover:text-[#f37335]"
+                    title="Limpar busca de prints"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <!-- Ordenação das Prints -->
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="sort-prints-select" class="text-[11px] font-bold text-[#11111e] whitespace-nowrap">
+                    ORDENAR PRINTS:
+                  </label>
+                  <select
+                    id="sort-prints-select"
+                    aria-label="Ordenar prints deste jogo"
+                    class="px-2.5 py-1.5 bg-white text-[#11111e] border-2 border-[#11111e] text-xs font-bold focus:outline-none cursor-pointer"
+                  >
+                    <option value="newest">Adicionadas por último (Mais recentes)</option>
+                    <option value="oldest">Adicionadas primeiro (Mais antigas)</option>
+                    <option value="alpha-asc">Ordem por nome / legenda (A–Z)</option>
+                    <option value="alpha-desc">Ordem por nome / legenda (Z–A)</option>
+                    <option value="hours-desc">Horas no print (Maior → Menor)</option>
+                    <option value="hours-asc">Horas no print (Menor → Maior)</option>
+                    <option value="favorites">Favoritas primeiro (♥)</option>
+                    <option value="updated">Editadas recentemente</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Linha de Filtros: Favoritos + Tag + Resumo -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    id="filter-fav-prints-btn"
+                    class="filter-chip text-[11px]"
+                    title="Filtrar apenas prints favoritos"
+                  >
+                    ♥ FAVORITOS
+                  </button>
+                  <select
+                    id="filter-tag-select"
+                    aria-label="Filtrar prints por categoria"
+                    class="bg-[#fffdf7] text-[#11111e] border-2 border-[#11111e] pixel-shadow-sm text-[11px] font-bold px-2.5 py-1 focus:outline-none cursor-pointer"
+                  >
+                    <option value="ALL">TODAS AS TAGS</option>
+                    <option value="GAMEPLAY">GAMEPLAY</option>
+                    <option value="BOSS">BOSS</option>
+                    <option value="PAISAGEM">PAISAGEM</option>
+                    <option value="CONQUISTA">CONQUISTA</option>
+                    <option value="HISTÓRIA">HISTÓRIA</option>
+                    <option value="ENGRAÇADO">ENGRAÇADO</option>
+                    <option value="BUG/GLITCH">BUG/GLITCH</option>
+                  </select>
+                  <button
+                    type="button"
+                    id="btn-reset-prints-filters"
+                    class="hidden text-[11px] font-bold text-[#f37335] hover:underline px-1"
+                  >
+                    Limpar filtros
+                  </button>
+                </div>
+
+                <span id="gallery-prints-summary" class="text-[11px] font-bold text-[#593e99]"></span>
+              </div>
+            </div>
+
+            <div id="screenshots-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- PAINEL B: WHITEBOARD INFINITA DO JOGO (WHITEBOARD.EXE) -->
+      <section id="game-whiteboard-pane" class="hidden">
+        <div id="wb-window" class="os-window wb-shell">
+          <!-- Barra de Título Neo-OS -->
+          <div class="os-titlebar flex-wrap">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="font-pixel text-[9px] sm:text-xs truncate">WHITEBOARD.EXE • MAPA INFINITO DE PISTAS &amp; PRINTS</span>
+              <span id="wb-stats-pill" class="hidden md:inline-block px-2 py-0.5 bg-[#141236] text-[#f7c548] border border-[#11111e] text-[10px] font-bold">
+                0 cards • 0 pontos • 0 conexões
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                id="btn-wb-export-png"
+                class="btn-cloud px-2.5 py-0.5 bg-[#20b2aa] text-[#11111e] text-[11px] font-bold"
+                title="Exportar imagem PNG de todo o quadro e suas conexões"
+              >
+                📸 EXPORTAR PNG
+              </button>
+              <button
+                type="button"
+                id="btn-wb-clear"
+                class="btn-cloud px-2.5 py-0.5 bg-[#141236] text-[#f37335] text-[11px] font-bold"
+                title="Limpar todos os cards e conexões da whiteboard (não apaga suas prints)"
+              >
+                🗑 LIMPAR
+              </button>
+              <button
+                type="button"
+                id="btn-wb-fullscreen"
+                class="btn-cloud px-2.5 py-0.5 bg-[#f7c548] text-[#11111e] text-[11px] font-bold"
+                title="Alternar tela cheia da Whiteboard"
+              >
+                ⛶ TELA CHEIA
+              </button>
+            </div>
+          </div>
+
+          <!-- Toolbar Tátil da Whiteboard -->
+          <div class="wb-toolbar">
+            <!-- Ferramentas Principais -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                id="btn-wb-toggle-drawer"
+                class="wb-tool-btn is-teal-active"
+                title="Abrir/fechar gaveta com as prints deste jogo"
+              >
+                📥 PRINTS (<span id="wb-drawer-count">0</span>)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="select"
+                class="wb-tool-btn is-active"
+                title="Mover cards, arrastar pontos ou navegar pelo quadro (Atalho: V)"
+              >
+                🖐 MOVER (V)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="connect"
+                class="wb-tool-btn"
+                title="Clique em qualquer ponto dentro de uma print e depois em outro ponto para interconectá-los (Atalho: C)"
+              >
+                📍 CONECTAR PONTOS (C)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="note"
+                class="wb-tool-btn"
+                title="Clique no quadro para criar uma nota adesiva de teoria/anotação (Atalho: N)"
+              >
+                📝 NOTA (N)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="pen"
+                class="wb-tool-btn"
+                title="Desenho livre com caneta (Atalho: P)"
+              >
+                🖊 CANETA (P)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="highlighter"
+                class="wb-tool-btn"
+                title="Marca-texto semitransparente para destacar rotas/áreas (Atalho: H)"
+              >
+                🖍 MARCA (H)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="rect"
+                class="wb-tool-btn"
+                title="Arraste para desenhar um retângulo (Atalho: R)"
+              >
+                ▭ RET (R)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="circle"
+                class="wb-tool-btn"
+                title="Arraste para circular um detalhe ou área (Atalho: O)"
+              >
+                ◯ CÍRC (O)
+              </button>
+              <button
+                type="button"
+                data-wb-set-tool="eraser"
+                class="wb-tool-btn"
+                title="Clique sobre um traço/forma para apagar (Atalho: E)"
+              >
+                ⌫ APAGAR (E)
+              </button>
+              <select
+                id="wb-draw-size"
+                class="wb-size-select"
+                aria-label="Espessura do traço"
+                title="Espessura da caneta ou forma"
+              >
+                <option value="3">3px</option>
+                <option value="5" selected>5px</option>
+                <option value="9">9px</option>
+                <option value="16">16px</option>
+              </select>
+              <button
+                type="button"
+                id="btn-wb-undo-stroke"
+                class="wb-tool-btn"
+                title="Desfazer último traço ou forma (Ctrl+Z)"
+              >
+                ↶
+              </button>
+            </div>
+
+            <!-- Estilo & Cor dos Pontos e Fios -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="wb-color-palette" class="flex items-center gap-1.5 bg-[#fffdf7] px-2 py-1 border-2 border-[#11111e]" title="Cor ativa para pontos, conexões e desenho">
+                <button type="button" data-wb-color="#f37335" class="wb-color-swatch is-active" style="background-color:#f37335" aria-label="Cor Laranja"></button>
+                <button type="button" data-wb-color="#ef4444" class="wb-color-swatch" style="background-color:#ef4444" aria-label="Cor Vermelho"></button>
+                <button type="button" data-wb-color="#20b2aa" class="wb-color-swatch" style="background-color:#20b2aa" aria-label="Cor Turquesa"></button>
+                <button type="button" data-wb-color="#f7c548" class="wb-color-swatch" style="background-color:#f7c548" aria-label="Cor Ouro"></button>
+                <button type="button" data-wb-color="#c084fc" class="wb-color-swatch" style="background-color:#c084fc" aria-label="Cor Roxo"></button>
+              </div>
+
+              <button
+                type="button"
+                id="btn-wb-line-style"
+                class="wb-tool-btn"
+                title="Alternar entre fio curvo e linha reta"
+              >
+                ~ CURVA
+              </button>
+              <button
+                type="button"
+                id="btn-wb-line-dashed"
+                class="wb-tool-btn"
+                title="Alternar linha contínua ou tracejada"
+              >
+                — SÓLIDA
+              </button>
+              <button
+                type="button"
+                id="btn-wb-line-arrow"
+                class="wb-tool-btn is-active"
+                title="Alternar seta direcional na conexão"
+              >
+                ▶ SETA
+              </button>
+            </div>
+
+            <!-- Controles de Zoom & Enquadramento -->
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btn-wb-zoom-out" class="wb-tool-btn !px-2" title="Reduzir zoom">−</button>
+              <button type="button" id="btn-wb-zoom-reset" class="wb-tool-btn !px-2 min-w-[52px] justify-center" title="Resetar zoom para 100%">100%</button>
+              <button type="button" id="btn-wb-zoom-in" class="wb-tool-btn !px-2" title="Aumentar zoom">+</button>
+              <button type="button" id="btn-wb-fit" class="wb-tool-btn" title="Centralizar e enquadrar todos os cards na tela">
+                🎯 ENQUADRAR
+              </button>
+            </div>
+          </div>
+
+          <!-- Palco Principal: Gaveta Lateral + Canvas Infinito -->
+          <div class="wb-stage-wrap">
+            <!-- Gaveta de Prints do Jogo -->
+            <aside id="wb-prints-drawer" class="wb-drawer hidden">
+              <div class="p-2.5 bg-[#e8d9bd] border-b-2 border-[#11111e] flex items-center justify-between gap-2">
+                <span class="font-pixel text-[9px] text-[#11111e]">PRINTS DO JOGO</span>
+                <div class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    id="btn-wb-add-all-prints"
+                    class="px-2 py-0.5 bg-[#20b2aa] text-[#11111e] border border-[#11111e] text-[10px] font-bold cursor-pointer hover:bg-[#f7c548]"
+                    title="Colocar todas as prints restantes no quadro"
+                  >
+                    + TODAS
+                  </button>
+                  <button type="button" id="btn-wb-close-drawer" class="os-btn !w-5 !h-5 text-[11px]" title="Fechar gaveta">×</button>
+                </div>
+              </div>
+              <div id="wb-drawer-list" class="flex-1 overflow-y-auto p-2.5 space-y-2.5"></div>
+            </aside>
+
+            <!-- Viewport Infinita -->
+            <div id="wb-viewport" class="wb-viewport" data-wb-tool="select">
+              <!-- Banner de Dica Contextual -->
+              <div id="wb-hud-banner" class="wb-hud-banner hidden"></div>
+
+              <!-- Mundo Transformável (Pan + Zoom) -->
+              <div id="wb-world" class="wb-world">
+                <div id="wb-nodes-layer" class="wb-nodes-layer"></div>
+                <svg id="wb-drawings-svg" class="wb-drawings-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+                <svg id="wb-edges-svg" class="wb-edges-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div id="wb-edge-labels-layer" class="wb-edge-labels-layer"></div>
+              </div>
+
+              <!-- Estado Vazio Inicial da Whiteboard -->
+              <div id="wb-empty-overlay" class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+                <div class="bg-[#f7ebd5] border-[3px] border-[#11111e] pixel-shadow p-5 max-w-md text-center space-y-3 pointer-events-auto">
+                  <p class="font-pixel text-[10px] sm:text-xs text-[#593e99]">🕸️ QUADRO INFINITO PRONTO</p>
+                  <p class="text-xs font-semibold text-[#11111e] leading-relaxed">
+                    Adicione prints deste jogo ao quadro, marque pontos exatos sobre portas, mapas, itens ou chefes com <strong>📍 CONECTAR PONTOS</strong> e crie seu mapa de teorias!
+                  </p>
+                  <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button type="button" id="btn-wb-empty-add-prints" class="btn-cloud px-3.5 py-2 bg-[#20b2aa] text-[#11111e] text-xs font-bold">
+                      📥 ESCOLHER PRINTS
+                    </button>
+                    <button type="button" id="btn-wb-empty-add-note" class="btn-cloud px-3.5 py-2 bg-[#f7c548] text-[#11111e] text-xs font-bold">
+                      📝 CRIAR NOTA
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Inspetor Contextual (Ponto, Conexão, Nota ou Print selecionada) -->
+              <div id="wb-inspector" class="wb-inspector hidden"></div>
+
+              <!-- Minimapa / Radar -->
+              <div id="wb-minimap-wrap" class="wb-minimap hidden sm:block" title="Minimapa do quadro infinito (clique para navegar)">
+                <canvas id="wb-minimap-canvas" width="150" height="98" class="block cursor-pointer"></canvas>
               </div>
             </div>
           </div>
-
-          <!-- Tira de Pré-visualização de Miniaturas na Fila -->
-          <div id="upload-preview-wrap" class="hidden bg-[#e8d9bd]/70 border-2 border-[#11111e] p-3 space-y-2">
-            <div class="flex items-center justify-between text-xs font-bold">
-              <span>FILA DE ENVIO (PRÉ-VISUALIZAÇÃO):</span>
-              <button type="button" id="btn-clear-upload-queue" class="text-[#f37335] hover:underline text-[11px]">
-                Limpar fila
-              </button>
-            </div>
-            <div id="upload-preview-strip" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
-          </div>
-
-          <!-- Metadados do Upload: Legenda + Tag + Horas no Print + Botão Enviar -->
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
-            <div class="md:col-span-4">
-              <label for="screenshot-caption" class="block text-xs font-bold mb-1">LEGENDA OPCIONAL:</label>
-              <input
-                id="screenshot-caption"
-                type="text"
-                maxlength="140"
-                placeholder="Ex: Derrotando o chefe final!"
-                class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-medium focus:outline-none"
-              />
-            </div>
-
-            <div class="md:col-span-3">
-              <label for="screenshot-tag" class="block text-xs font-bold mb-1">CATEGORIA / TAG:</label>
-              <select
-                id="screenshot-tag"
-                class="w-full px-3 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-bold focus:outline-none"
-              >
-                <option value="GAMEPLAY">🎮 GAMEPLAY</option>
-                <option value="BOSS">💀 BOSS</option>
-                <option value="PAISAGEM">🌄 PAISAGEM</option>
-                <option value="CONQUISTA">🏆 CONQUISTA</option>
-                <option value="HISTÓRIA">📖 HISTÓRIA</option>
-                <option value="ENGRAÇADO">😂 ENGRAÇADO</option>
-                <option value="BUG/GLITCH">👾 BUG/GLITCH</option>
-              </select>
-            </div>
-
-            <div class="md:col-span-2">
-              <label for="screenshot-hours-input" class="block text-xs font-bold mb-1 truncate" title="Horas jogadas no momento do print (opcional)">
-                HORAS NO PRINT (OPC.):
-              </label>
-              <input
-                id="screenshot-hours-input"
-                type="number"
-                step="0.5"
-                min="0"
-                max="99999"
-                placeholder="Ex: 35"
-                class="w-full px-2.5 py-2 bg-white border-2 border-[#11111e] text-xs sm:text-sm font-bold focus:outline-none"
-              />
-            </div>
-
-            <div class="md:col-span-3">
-              <button
-                id="btn-start-upload"
-                type="button"
-                class="btn-cloud w-full py-2.5 px-4 bg-[#20b2aa] text-[#11111e] font-bold text-xs sm:text-sm tracking-wider"
-              >
-                ▲ ENVIAR AGORA
-              </button>
-            </div>
-          </div>
-
-          <!-- Barra de Progresso Segmentada -->
-          <div id="upload-progress-container" class="hidden space-y-2 pt-1">
-            <div class="flex items-center justify-between text-xs font-bold">
-              <span id="upload-progress-text">COMPRIMINDO E ENVIANDO...</span>
-              <span id="upload-progress-percent" class="font-pixel text-[10px] text-[#593e99]">0%</span>
-            </div>
-            <div id="upload-progress-track" class="cloud-progress-track"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Galeria de Prints do Jogo -->
-      <section class="os-window">
-        <div class="os-titlebar flex-wrap">
-          <span class="font-pixel text-[9px] sm:text-xs">GALERIA_PRINTS.EXE</span>
-          <div class="flex flex-wrap items-center gap-2">
-            <input
-              id="search-prints-input"
-              type="text"
-              placeholder="Buscar legenda..."
-              aria-label="Buscar prints por legenda"
-              class="px-2 py-0.5 bg-white text-[#11111e] border-2 border-[#11111e] text-[11px] font-semibold w-32 sm:w-44 focus:outline-none"
-            />
-            <button
-              type="button"
-              id="filter-fav-prints-btn"
-              class="filter-chip text-[11px]"
-              title="Filtrar apenas prints favoritos"
-            >
-              ♥ FAVORITOS
-            </button>
-            <select id="filter-tag-select" class="bg-[#f7ebd5] text-[#11111e] border-2 border-[#11111e] text-[11px] font-bold px-2 py-0.5 focus:outline-none">
-              <option value="ALL">TODAS AS TAGS</option>
-              <option value="GAMEPLAY">GAMEPLAY</option>
-              <option value="BOSS">BOSS</option>
-              <option value="PAISAGEM">PAISAGEM</option>
-              <option value="CONQUISTA">CONQUISTA</option>
-              <option value="HISTÓRIA">HISTÓRIA</option>
-              <option value="ENGRAÇADO">ENGRAÇADO</option>
-              <option value="BUG/GLITCH">BUG/GLITCH</option>
-            </select>
-            <button
-              type="button"
-              id="btn-gallery-slideshow"
-              class="btn-cloud px-2 py-0.5 bg-[#f7c548] text-[#11111e] text-[11px] font-bold"
-              title="Abrir apresentação automática dos prints"
-            >
-              ▶ SLIDESHOW
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4 sm:p-6">
-          <div id="screenshots-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
         </div>
       </section>
 
@@ -1021,6 +1406,12 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+          <button type="button" id="viewer-annotate-btn" class="btn-cloud px-3 py-2 bg-[#f37335] text-[#11111e] font-bold text-xs" title="Rabiscar, circular ou destacar detalhes direto neste print">
+            🖊 RABISCAR
+          </button>
+          <button type="button" id="viewer-send-wb-btn" class="btn-cloud px-3 py-2 bg-[#f7c548] text-[#11111e] font-bold text-xs" title="Colocar ou focar esta print na Whiteboard Infinita do jogo">
+            🕸️ WHITEBOARD
+          </button>
           <button type="button" id="viewer-edit-toggle-btn" class="btn-cloud px-3 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
             ✎ EDITAR LEGENDA/TAG
           </button>
@@ -1055,6 +1446,143 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: ANNOTATE.EXE (DESENHO LIVRE & FORMAS DIRETO NA PRINT)        -->
+  <!-- ===================================================================== -->
+  <div id="annotate-modal" class="fixed inset-0 z-[58] hidden bg-[#11111e]/90 modal-backdrop-anim flex items-center justify-center p-2 sm:p-4">
+    <div class="os-window modal-window-anim w-full max-w-5xl max-h-[95vh] flex flex-col">
+      <div class="os-titlebar flex-wrap">
+        <span class="font-pixel text-[9px] sm:text-xs">ANNOTATE.EXE • RABISCAR &amp; DESTACAR PRINT</span>
+        <button type="button" id="btn-close-annotate-modal" class="os-btn hover:bg-[#f37335]" aria-label="Fechar">×</button>
+      </div>
+
+      <!-- Barra de Ferramentas de Desenho -->
+      <div class="wb-toolbar">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-ann-tool="pen" class="wb-tool-btn is-draw-active">🖊 CANETA</button>
+          <button type="button" data-ann-tool="highlighter" class="wb-tool-btn">🖍 MARCA-TEXTO</button>
+          <button type="button" data-ann-tool="rect" class="wb-tool-btn">▭ RETÂNGULO</button>
+          <button type="button" data-ann-tool="circle" class="wb-tool-btn">◯ CÍRCULO</button>
+          <select id="ann-size-select" class="wb-size-select" aria-label="Espessura">
+            <option value="3">3px</option>
+            <option value="6" selected>6px</option>
+            <option value="12">12px</option>
+            <option value="20">20px</option>
+          </select>
+          <button type="button" id="btn-ann-undo" class="wb-tool-btn" title="Desfazer último traço">↶ DESFAZER</button>
+          <button type="button" id="btn-ann-clear" class="wb-tool-btn" title="Limpar todos os rabiscos">🗑 LIMPAR</button>
+        </div>
+
+        <div id="ann-color-palette" class="flex items-center gap-1.5 bg-[#fffdf7] px-2 py-1 border-2 border-[#11111e]">
+          <button type="button" data-ann-color="#f37335" class="wb-color-swatch is-active" style="background-color:#f37335" aria-label="Laranja"></button>
+          <button type="button" data-ann-color="#ef4444" class="wb-color-swatch" style="background-color:#ef4444" aria-label="Vermelho"></button>
+          <button type="button" data-ann-color="#20b2aa" class="wb-color-swatch" style="background-color:#20b2aa" aria-label="Turquesa"></button>
+          <button type="button" data-ann-color="#f7c548" class="wb-color-swatch" style="background-color:#f7c548" aria-label="Ouro"></button>
+          <button type="button" data-ann-color="#ffffff" class="wb-color-swatch" style="background-color:#ffffff" aria-label="Branco"></button>
+        </div>
+      </div>
+
+      <!-- Canvas de Anotação -->
+      <div class="annotate-canvas-wrap flex-1">
+        <canvas id="annotate-canvas" class="annotate-canvas"></canvas>
+      </div>
+
+      <!-- Ações Finais -->
+      <div class="p-3 bg-[#f7ebd5] border-t-[3px] border-[#11111e] flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold text-[#593e99]">Dica: Desenhe rotas, circule segredos ou destaque itens na print!</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-ann-download" class="btn-cloud px-3 py-1.5 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
+            ⬇ BAIXAR PNG
+          </button>
+          <button type="button" id="btn-ann-save-copy" class="btn-cloud px-3.5 py-1.5 bg-[#20b2aa] text-[#11111e] font-bold text-xs">
+            + SALVAR CÓPIA
+          </button>
+          <button type="button" id="btn-ann-save-replace" class="btn-cloud px-3.5 py-1.5 bg-[#f7c548] text-[#11111e] font-bold text-xs">
+            ✓ SUBSTITUIR PRINT
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 7: SHARE_CARD.EXE (CARD COMPARTILHÁVEL DE REVIEW / PLATINA)     -->
+  <!-- ===================================================================== -->
+  <div id="share-card-modal" class="fixed inset-0 z-[56] hidden bg-[#11111e]/90 modal-backdrop-anim flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="os-window modal-window-anim w-full max-w-4xl my-auto flex flex-col max-h-[95vh]">
+      <div class="os-titlebar flex-wrap">
+        <span class="font-pixel text-[9px] sm:text-xs">SHARE_CARD.EXE • CARD DE REVIEW &amp; PLATINA</span>
+        <button type="button" id="btn-close-share-card-modal" class="os-btn hover:bg-[#f37335]" aria-label="Fechar">×</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <!-- Opções de Personalização -->
+        <div class="bg-[#e8d9bd]/80 border-2 border-[#11111e] p-3 flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5">
+              <span>TEMA:</span>
+              <select id="share-card-theme" class="px-2 py-1 bg-white border-2 border-[#11111e] text-xs font-bold cursor-pointer">
+                <option value="cloud">Neo-OS Nuvem (Azul/Roxo)</option>
+                <option value="gold">Platina / Ouro</option>
+                <option value="teal">Cyber Turquesa</option>
+                <option value="sunset">Arcade Laranja</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="share-card-include-notes" type="checkbox" checked class="w-4 h-4 accent-[#593e99]" />
+              <span>Incluir notas/review</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="share-card-include-mosaic" type="checkbox" checked class="w-4 h-4 accent-[#593e99]" />
+              <span>Mosaico de prints</span>
+            </label>
+          </div>
+
+          <button type="button" id="btn-share-card-refresh" class="wb-tool-btn !py-1 !px-2.5 text-[11px]">
+            ↻ ATUALIZAR
+          </button>
+        </div>
+
+        <!-- Preview em Alta Resolução -->
+        <div class="share-card-stage">
+          <canvas id="share-card-canvas" width="1200" height="675" class="share-card-canvas"></canvas>
+        </div>
+
+        <!-- Ações de Exportação -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <span class="text-[11px] font-semibold text-[#593e99]">
+            Formato 16:9 (1200×675) pronto para Discord, WhatsApp, X e Reddit!
+          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-share-card-copy" class="btn-cloud px-4 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">
+              📋 COPIAR IMAGEM
+            </button>
+            <button type="button" id="btn-share-card-download" class="btn-cloud px-4 py-2 bg-[#20b2aa] text-[#11111e] font-bold text-xs">
+              ⬇ BAIXAR PNG
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PÍLULA FLUTUANTE DO CRONÔMETRO DE SESSÃO ATIVA                        -->
+  <!-- ===================================================================== -->
+  <div id="session-timer-fab" class="session-timer-fab hidden" role="status" aria-live="polite">
+    <span id="fab-session-dot" class="session-live-dot"></span>
+    <div class="min-w-0 flex-1 leading-tight">
+      <a id="fab-session-game-link" href="#home" class="block text-[10px] font-bold text-[#f7c548] truncate hover:underline max-w-[160px]">
+        Jogo ativo
+      </a>
+      <span id="fab-session-clock" class="font-pixel text-[10px] text-[#20b2aa]">00:00:00</span>
+    </div>
+    <div class="flex items-center gap-1">
+      <button type="button" id="fab-session-pause" class="wb-node-mini-btn" title="Pausar/Retomar">⏸</button>
+      <button type="button" id="fab-session-stop" class="wb-node-mini-btn !bg-[#20b2aa]" title="Finalizar e somar horas">■</button>
     </div>
   </div>
 

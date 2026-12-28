@@ -15,14 +15,19 @@ Projetado para rodar **100% estático no GitHub Pages** (sem backend próprio e 
   - Registro opcional das **horas no momento do print** para marcar conquistas e chefes (`⏱ 35h`).
 - **📊 Painel de Estatísticas (`STATS.EXE`)**:
   - Visão geral com total de horas, média por jogo, distribuição por status de conclusão, **Top 5 jogos mais jogados** com barras de progresso pixeladas e tags mais registradas.
-- **🔎 Toolbar Inteligente da Biblioteca**:
-  - Busca instantânea por nome ou plataforma, filtros rápidos por chips (`Todos`, `♥ Favoritos`, `🎮 Jogando`, `🏆 Zerados`, `💎 100%`, `⏸ Pausados`, `📌 Backlog`) e ordenação (`Recentes`, `Mais Horas Jogadas`, `Mais Prints`, `Melhor Nota`, `Nome A–Z`).
+- **🔎 Toolbar Inteligente da Biblioteca & Ordenação Completa de Prints**:
+  - Na biblioteca: busca instantânea, filtros rápidos por chips (`Todos`, `♥ Favoritos`, `🎮 Jogando`, `🏆 Zerados`, `💎 100%`, `⏸ Pausados`, `📌 Backlog`) e ordenação de jogos.
+  - Em cada jogo (`GALERIA_PRINTS.EXE`): ordenação dedicada das prints (`Adicionadas por último`, `Mais antigas`, `Nome / Legenda A–Z`, `Nome / Legenda Z–A`, `Horas no print Maior → Menor / Menor → Maior`, `Favoritas primeiro ♥` e `Editadas recentemente`), além de busca por legenda/horas e filtro de tags.
+- **🕸️ Whiteboard Infinita por Jogo (`WHITEBOARD.EXE`)**:
+  - Canvas infinito com Pan & Zoom centrado no cursor, modo **Tela Cheia**, **Minimapa / Radar** clicável e gaveta lateral de prints do jogo.
+  - Marque **pontos exatos (pins)** sobre detalhes dentro das suas prints (portas, símbolos, mapas, NPCs, itens) e interconecte-os com fios curvos ou retos, tracejados, coloridos, com setas direcionais e rótulos explicativos.
+  - Adicione **Notas Adesivas** de teorias/pistas conectáveis aos pontos das prints e exporte todo o mapa em **PNG de alta resolução** (`📸 EXPORTAR PNG`).
 - **📋 Upload por `Ctrl+V` (Área de Transferência) + Fila com Miniaturas**:
-  - Cole prints diretamente com `Ctrl+V` na página do jogo, arraste múltiplos arquivos ou selecione do dispositivo, com pré-visualização das miniaturas e compressão automática otimizada.
+  - Cole prints diretamente com `Ctrl+V` na galeria ou direto dentro da Whiteboard do jogo, arraste múltiplos arquivos ou selecione do dispositivo, com compressão automática otimizada.
 - **🖼 `VIEWER.EXE` Avançado**:
-  - Edição inline de legenda, tag e horas do print, botão de favoritar (`♥`), modo **Slideshow** automático (`▶ SLIDESHOW`, atalho `Espaço`), zoom/tela cheia (`F`) e navegação por teclado (`←`, `→`, `Esc`).
+  - Edição inline de legenda, tag e horas do print, envio com 1 clique para a Whiteboard (`🕸️ WHITEBOARD`), botão de favoritar (`♥`), modo **Slideshow** automático (`▶ SLIDESHOW`, atalho `Espaço`), zoom/tela cheia (`F`) e navegação por teclado (`←`, `→`, `Esc`).
 - **💾 Modo Local + ☁️ Nuvem Opcional + Backup `.JSON`**:
-  - Funciona imediatamente via **IndexedDB** sem precisar configurar nada.
+  - Funciona imediatamente via **IndexedDB** sem precisar configurar nada (incluindo todas as Whiteboards).
   - Conecte seu próprio projeto Firebase para sincronizar PC e celular em tempo real (com **Link Mágico de 1 clique**) ou exporte/importe backups `.json` completos.
 
 ---
@@ -41,17 +46,11 @@ Projetado para rodar **100% estático no GitHub Pages** (sem backend próprio e 
 4. Em **Build and deployment → Source**, selecione **Deploy from a branch**, escolha a branch principal (`main`) e a pasta `/ (root)`, depois clique em **Save**.
 5. Aguarde cerca de 1 minuto e acesse sua URL `https://SEU-USUARIO.github.io/cloud-prints/`!
 
-> **Versão em Arquivo Único (Opcional):**
-> Caso prefira distribuir ou abrir tudo em um único arquivo HTML autocontido (`cloud-prints-unico.html`), execute:
-> ```bash
-> node scripts/build-single.mjs
-> ```
-
 ---
 
 ## ☁️ Como Ativar a Sincronização na Nuvem (Firebase Opcional)
 
-Por padrão, o **Cloud Prints** salva tudo localmente no navegador usando `IndexedDB` (suporta dezenas de prints sem travar). Se quiser sincronizar entre PC e celular:
+Por padrão, o **Cloud Prints** salva tudo localmente no navegador usando `IndexedDB` (suporta dezenas de prints e whiteboards sem travar). Se quiser sincronizar entre PC e celular:
 
 1. Acesse o [Firebase Console](https://console.firebase.google.com/) e crie um projeto gratuito.
 2. Crie um banco **Cloud Firestore** e, na aba **Regras (Rules)**, configure para seu uso de testes/pessoal:
@@ -75,8 +74,11 @@ Por padrão, o **Cloud Prints** salva tudo localmente no navegador usando `Index
 
 | Atalho | Onde usar | Ação |
 | --- | --- | --- |
-| `Ctrl + V` | Página do Jogo | Cola imagem da área de transferência direto na fila de upload |
+| `Ctrl + V` | Galeria ou Whiteboard | Cola imagem da área de transferência (na fila ou direto no quadro) |
+| `V` / `C` / `N` | `WHITEBOARD.EXE` | Alterna entre Mover (`V`), Conectar Pontos (`C`) e Nova Nota (`N`) |
+| `0` | `WHITEBOARD.EXE` | Centraliza e enquadra todos os cards do quadro |
+| `Delete` / `Backspace` | `WHITEBOARD.EXE` | Remove ponto, conexão, nota ou card selecionado do quadro |
 | `←` / `→` | `VIEWER.EXE` | Navega entre o print anterior e o próximo |
 | `Espaço` | `VIEWER.EXE` | Inicia ou pausa o modo Slideshow automático (3,5s) |
 | `F` | `VIEWER.EXE` | Alterna modo Zoom / Tela cheia no visualizador |
-| `Esc` | Qualquer janela | Fecha o modal aberto (ou cancela a edição inline) |
+| `Esc` | Qualquer janela | Fecha modal, cancela fio em andamento ou sai da tela cheia |

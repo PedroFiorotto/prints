@@ -79,6 +79,151 @@ function _normalizeStatus(status) {
     : 'PLAYING';
 }
 
+export function normalizeWhiteboardRecord(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const rawNodes = Array.isArray(src.nodes) ? src.nodes : [];
+  const rawPins = Array.isArray(src.pins) ? src.pins : [];
+  const rawEdges = Array.isArray(src.edges) ? src.edges : [];
+
+  const nodes = [];
+  const validNodeIds = new Set();
+
+  rawNodes.forEach((n, idx) => {
+    if (!n || typeof n !== 'object') return;
+    const id = typeof n.id === 'string' && n.id.trim() ? n.id.trim() : _generateRecordId('wbnode');
+    if (validNodeIds.has(id)) return;
+    const type = n.type === 'note' ? 'note' : 'print';
+    const x = Number.isFinite(Number(n.x)) ? Math.round(Number(n.x) * 10) / 10 : idx * 40;
+    const y = Number.isFinite(Number(n.y)) ? Math.round(Number(n.y) * 10) / 10 : idx * 40;
+    const zIndex = Number.isFinite(Number(n.zIndex)) ? Math.max(1, Math.round(Number(n.zIndex))) : idx + 1;
+
+    if (type === 'print') {
+      const screenshotId = typeof n.screenshotId === 'string' ? n.screenshotId.trim() : '';
+      if (!screenshotId) return;
+      const width = Number.isFinite(Number(n.width))
+        ? Math.min(960, Math.max(180, Math.round(Number(n.width))))
+        : 340;
+      validNodeIds.add(id);
+      nodes.push({ id, type: 'print', screenshotId, x, y, width, zIndex });
+    } else {
+      const width = Number.isFinite(Number(n.width))
+        ? Math.min(640, Math.max(170, Math.round(Number(n.width))))
+        : 240;
+      const title = typeof n.title === 'string' ? n.title.slice(0, 80) : '';
+      const text = typeof n.text === 'string' ? n.text.slice(0, 1200) : '';
+      const color = typeof n.color === 'string' && n.color.trim() ? n.color.trim() : 'yellow';
+      validNodeIds.add(id);
+      nodes.push({ id, type: 'note', x, y, width, title, text, color, zIndex });
+    }
+  });
+
+  const pins = [];
+  const validPinIds = new Set();
+
+  rawPins.forEach((p) => {
+    if (!p || typeof p !== 'object') return;
+    const nodeId = typeof p.nodeId === 'string' ? p.nodeId.trim() : '';
+    if (!nodeId || !validNodeIds.has(nodeId)) return;
+    const id = typeof p.id === 'string' && p.id.trim() ? p.id.trim() : _generateRecordId('wbpin');
+    if (validPinIds.has(id)) return;
+    const rawU = Number(p.u);
+    const rawV = Number(p.v);
+    const u = Number.isFinite(rawU) ? Math.min(1, Math.max(0, Math.round(rawU * 10000) / 10000)) : 0.5;
+    const v = Number.isFinite(rawV) ? Math.min(1, Math.max(0, Math.round(rawV * 10000) / 10000)) : 0.5;
+    const label = typeof p.label === 'string' ? p.label.slice(0, 60) : '';
+    const color = typeof p.color === 'string' && p.color.trim() ? p.color.trim() : '#f37335';
+    validPinIds.add(id);
+    pins.push({ id, nodeId, u, v, label, color });
+  });
+
+  const edges = [];
+  const validEdgeIds = new Set();
+
+  rawEdges.forEach((e) => {
+    if (!e || typeof e !== 'object') return;
+    const fromPinId = typeof e.fromPinId === 'string' ? e.fromPinId.trim() : '';
+    const toPinId = typeof e.toPinId === 'string' ? e.toPinId.trim() : '';
+    if (!fromPinId || !toPinId || fromPinId === toPinId) return;
+    if (!validPinIds.has(fromPinId) || !validPinIds.has(toPinId)) return;
+    const id = typeof e.id === 'string' && e.id.trim() ? e.id.trim() : _generateRecordId('wbedge');
+    if (validEdgeIds.has(id)) return;
+    const label = typeof e.label === 'string' ? e.label.slice(0, 80) : '';
+    const color = typeof e.color === 'string' && e.color.trim() ? e.color.trim() : '#f37335';
+    const style = e.style === 'straight' ? 'straight' : 'curve';
+    const dashed = Boolean(e.dashed);
+    const directed = e.directed !== undefined ? Boolean(e.directed) : true;
+    validEdgeIds.add(id);
+    edges.push({ id, fromPinId, toPinId, label, color, style, dashed, directed });
+  });
+
+  const rawStrokes = Array.isArray(src.strokes) ? src.strokes : [];
+  const strokes = [];
+  const validStrokeIds = new Set();
+  const allowedTools = new Set(['pen', 'highlighter', 'rect', 'circle']);
+
+  rawStrokes.forEach((st) => {
+    if (!st || typeof st !== 'object') return;
+    const tool = allowedTools.has(st.tool) ? st.tool : 'pen';
+    const id = typeof st.id === 'string' && st.id.trim() ? st.id.trim() : _generateRecordId('wbstroke');
+    if (validStrokeIds.has(id)) return;
+    const color = typeof st.color === 'string' && st.color.trim() ? st.color.trim() : '#f37335';
+    const size = Number.isFinite(Number(st.size)) ? Math.min(36, Math.max(2, Math.round(Number(st.size)))) : 4;
+    const opacity = Number.isFinite(Number(st.opacity))
+      ? Math.min(1, Math.max(0.1, Math.round(Number(st.opacity) * 100) / 100))
+      : (tool === 'highlighter' ? 0.38 : 1);
+
+    if (tool === 'pen' || tool === 'highlighter') {
+      const pts = Array.isArray(st.points)
+        ? st.points
+            .filter((pt) => pt && Number.isFinite(Number(pt.x)) && Number.isFinite(Number(pt.y)))
+            .map((pt) => ({
+              x: Math.round(Number(pt.x) * 10) / 10,
+              y: Math.round(Number(pt.y) * 10) / 10
+            }))
+        : [];
+      if (pts.length < 2) return;
+      validStrokeIds.add(id);
+      strokes.push({ id, tool, color, size, opacity, points: pts });
+    } else {
+      const x1 = Number(st.x1);
+      const y1 = Number(st.y1);
+      const x2 = Number(st.x2);
+      const y2 = Number(st.y2);
+      if (![x1, y1, x2, y2].every(Number.isFinite)) return;
+      validStrokeIds.add(id);
+      strokes.push({
+        id,
+        tool,
+        color,
+        size,
+        opacity,
+        x1: Math.round(x1 * 10) / 10,
+        y1: Math.round(y1 * 10) / 10,
+        x2: Math.round(x2 * 10) / 10,
+        y2: Math.round(y2 * 10) / 10
+      });
+    }
+  });
+
+  const vp = src.viewport && typeof src.viewport === 'object' ? src.viewport : {};
+  const viewport = {
+    panX: Number.isFinite(Number(vp.panX)) ? Math.round(Number(vp.panX) * 10) / 10 : 60,
+    panY: Number.isFinite(Number(vp.panY)) ? Math.round(Number(vp.panY) * 10) / 10 : 60,
+    zoom: Number.isFinite(Number(vp.zoom))
+      ? Math.min(3, Math.max(0.2, Math.round(Number(vp.zoom) * 1000) / 1000))
+      : 1
+  };
+
+  return {
+    nodes,
+    pins,
+    edges,
+    strokes,
+    viewport,
+    updatedAt: Number(src.updatedAt) || 0
+  };
+}
+
 function _normalizeGameRecord(raw = {}) {
   const now = Date.now();
   const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : _generateRecordId('game');
@@ -96,6 +241,7 @@ function _normalizeGameRecord(raw = {}) {
     rating: _normalizeRating(raw.rating, defaultRating),
     favorite: Boolean(raw.favorite),
     notes: typeof raw.notes === 'string' ? raw.notes : '',
+    whiteboard: normalizeWhiteboardRecord(raw.whiteboard),
     createdAt,
     updatedAt
   };
@@ -135,6 +281,7 @@ function _buildSeedZeldaGame() {
     rating: 5,
     favorite: false,
     notes: '',
+    whiteboard: normalizeWhiteboardRecord(null),
     createdAt: now,
     updatedAt: now
   };
@@ -1316,6 +1463,9 @@ export function createStore({ onStateChange, onPermissionDenied, onToast } = {})
     if (Object.prototype.hasOwnProperty.call(partialData, 'device') && partialData.device !== undefined) {
       updates.device = String(partialData.device).trim().toUpperCase() || 'DESKTOP';
     }
+    if (Object.prototype.hasOwnProperty.call(partialData, 'imageUrl') && typeof partialData.imageUrl === 'string' && partialData.imageUrl.trim()) {
+      updates.imageUrl = partialData.imageUrl;
+    }
 
     if (storageMode === 'local') {
       if (!existing) return;
@@ -1347,20 +1497,78 @@ export function createStore({ onStateChange, onPermissionDenied, onToast } = {})
     await setDoc(printDoc(shotId), updates, { merge: true });
   }
 
+  async function saveGameWhiteboard(gameId, whiteboardData, { silent = false } = {}) {
+    if (!gameId) return null;
+    const now = Date.now();
+    const normalizedWb = normalizeWhiteboardRecord({
+      ...(whiteboardData || {}),
+      updatedAt: now
+    });
+
+    const idx = gamesList.findIndex((g) => g.id === gameId);
+
+    if (storageMode === 'local') {
+      const existing = idx >= 0 ? gamesList[idx] : await _idbGet('games', gameId);
+      if (!existing) return normalizedWb;
+      const updated = _normalizeGameRecord({
+        ...existing,
+        id: gameId,
+        whiteboard: normalizedWb
+      });
+      if (idx >= 0) {
+        gamesList[idx] = updated;
+      } else {
+        gamesList.unshift(updated);
+      }
+      await _idbPut('games', updated);
+      if (!silent) notifyStateChange();
+      return normalizedWb;
+    }
+
+    if (idx >= 0) {
+      gamesList[idx] = {
+        ...gamesList[idx],
+        whiteboard: normalizedWb
+      };
+      if (!silent) notifyStateChange();
+    }
+
+    const { gameDoc } = getCloudCollections();
+    await setDoc(
+      gameDoc(gameId),
+      { whiteboard: normalizedWb },
+      { merge: true }
+    );
+    return normalizedWb;
+  }
+
   async function deleteScreenshot(shotId) {
     if (!shotId) return;
+    const targetShot = screenshotsList.find((s) => s.id === shotId);
+    const parentGameId = targetShot?.gameId || null;
 
     if (storageMode === 'local') {
       await _idbDelete('screenshots', shotId);
       screenshotsList = screenshotsList.filter((s) => s.id !== shotId);
-      notifyStateChange();
-      return;
+    } else {
+      const { printDoc } = getCloudCollections();
+      screenshotsList = screenshotsList.filter((s) => s.id !== shotId);
+      await deleteDoc(printDoc(shotId));
     }
 
-    const { printDoc } = getCloudCollections();
-    screenshotsList = screenshotsList.filter((s) => s.id !== shotId);
+    if (parentGameId) {
+      const parentGame = gamesList.find((g) => g.id === parentGameId);
+      const wb = parentGame?.whiteboard;
+      if (wb && Array.isArray(wb.nodes) && wb.nodes.some((n) => n.type === 'print' && n.screenshotId === shotId)) {
+        const remainingNodes = wb.nodes.filter((n) => !(n.type === 'print' && n.screenshotId === shotId));
+        await saveGameWhiteboard(parentGameId, {
+          ...wb,
+          nodes: remainingNodes
+        }, { silent: true });
+      }
+    }
+
     notifyStateChange();
-    await deleteDoc(printDoc(shotId));
   }
 
   function exportBackupData() {
@@ -1368,7 +1576,7 @@ export function createStore({ onStateChange, onPermissionDenied, onToast } = {})
     const filename = `cloud-prints-backup-${dateStamp}.json`;
     const payload = {
       app: 'CLOUD_PRINTS',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       games: gamesList.map((g) => _normalizeGameRecord(g)),
       screenshots: screenshotsList.map((s) => _normalizeScreenshotRecord(s))
@@ -1463,6 +1671,7 @@ export function createStore({ onStateChange, onPermissionDenied, onToast } = {})
     getMagicLink,
     getGithubPagesSnippet,
     saveGame,
+    saveGameWhiteboard,
     updateGameHours,
     toggleGameFavorite,
     deleteGame,
