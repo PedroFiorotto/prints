@@ -19,7 +19,6 @@ import {
 // 1. CONSTANTES DE UI & ESTADO LOCAL DE VISUALIZAÇÃO
 // ============================================================================
 
-const CRT_STORAGE_KEY = 'cloud_prints_crt';
 const GALLERY_SORT_STORAGE_KEY = 'cloud_prints_gallery_sort';
 const SLIDESHOW_INTERVAL_MS = 3500;
 
@@ -51,11 +50,11 @@ const TAG_ICONS = {
 
 const MASCOT_TIPS = [
   'WOOF! Abra a 🕸️ WHITEBOARD INFINITA para interconectar pistas das suas prints!',
-  'Ordene as prints de cada jogo por Nome A–Z, Adicionadas por último ou Horas! ⇅',
+  'Use ☑ EDITAR EM MASSA na galeria para renomear e categorizar várias prints de uma vez!',
   'Cole prints direto com CTRL+V na galeria ou dentro da Whiteboard!',
   'Quantas horas você jogou hoje? Use +0.5h ou +1h! ⏱',
   'DICA: Na Whiteboard, aperte C para marcar pontos exatos dentro das prints! 📍',
-  'Aperte ESPAÇO no Viewer para modo Slideshow! ▶',
+  'Gere um 🪪 CARD VERTICAL 9:16 do jogo para postar nos Stories ou Status!',
   'Abra 📊 ESTATÍSTICAS para ver seu Top 5 mais jogados!',
   'Use o Link Mágico em CLOUD_SYNC.EXE p/ conectar o celular! ☁️'
 ];
@@ -78,6 +77,11 @@ let galleryOnlyFavorites = false;
 let galleryTagFilter = 'ALL';
 let gallerySearchQuery = '';
 let gallerySort = 'newest';
+
+// Estado da Edição em Massa de Prints (GALERIA_PRINTS.EXE)
+let bulkEditMode = false;
+let bulkSelectedIds = new Set();
+let bulkLastClickedIndex = null;
 
 try {
   const savedSort = localStorage.getItem(GALLERY_SORT_STORAGE_KEY);
@@ -118,6 +122,8 @@ let wbDraftCursorWorld = null;
 let wbIsInteracting = false;
 let wbSpacePressed = false;
 let wbSaveDebounceTimer = null;
+let wbLastLocalUpdatedAt = 0;
+let wbLastLocalMutationAt = 0;
 
 // Feature 3: Cronômetro de Sessão Ao Vivo (SESSION_TIMER.EXE)
 let activeSession = null; // { gameId, gameName, accumulatedMs, startedAtMs, isPaused }
@@ -430,6 +436,9 @@ function handleRoute() {
     if (changed) {
       prevMetrics.detailHours = null;
       clearUploadQueue();
+      bulkEditMode = false;
+      bulkSelectedIds.clear();
+      bulkLastClickedIndex = null;
       wbLoadedGameId = null;
       wbSelection = null;
       wbConnectingFromPinId = null;
@@ -448,6 +457,9 @@ function handleRoute() {
     renderGameDetail();
   } else {
     currentGameId = null;
+    bulkEditMode = false;
+    bulkSelectedIds.clear();
+    bulkLastClickedIndex = null;
     wbLoadedGameId = null;
     wbSelection = null;
     wbConnectingFromPinId = null;
@@ -802,8 +814,16 @@ function saveViewportLocally(gameId, vp) {
   } catch (_) {}
 }
 
+function isWhiteboardTextFocused() {
+  const active = document.activeElement;
+  if (!active) return false;
+  const tag = active.tagName;
+  if (tag !== 'TEXTAREA' && tag !== 'INPUT' && !active.isContentEditable) return false;
+  return Boolean(active.closest('#wb-nodes-layer') || active.closest('#wb-inspector'));
+}
+
 function syncWhiteboardFromGame(game) {
-  if (!game) return;
+  if (!game) return false;
   const normalized = normalizeWhiteboardRecord(game.whiteboard);
   if (wbLoadedGameId !== game.id) {
     wbLoadedGameId = game.id;
@@ -811,23 +831,45 @@ function syncWhiteboardFromGame(game) {
       ...normalized,
       viewport: loadSavedViewportForGame(game.id, normalized.viewport)
     };
+    wbLastLocalUpdatedAt = Number(normalized.updatedAt) || 0;
+    wbLastLocalMutationAt = 0;
     wbSelection = null;
     wbConnectingFromPinId = null;
     wbDraftCursorWorld = null;
-  } else if (!wbIsInteracting) {
-    const currentVp = { ...wbWorking.viewport };
-    wbWorking = {
-      ...normalized,
-      viewport: currentVp
-    };
+    return true;
   }
+
+  const incomingUpdatedAt = Number(normalized.updatedAt) || 0;
+  const hasActiveLocalEdit =
+    wbIsInteracting ||
+    isWhiteboardTextFocused() ||
+    wbSaveDebounceTimer !== null ||
+    Date.now() - wbLastLocalMutationAt < 3500;
+
+  if (hasActiveLocalEdit) {
+    return false;
+  }
+
+  if (wbLastLocalUpdatedAt > 0 && incomingUpdatedAt <= wbLastLocalUpdatedAt) {
+    return false;
+  }
+
+  const currentVp = { ...wbWorking.viewport };
+  wbWorking = {
+    ...normalized,
+    viewport: currentVp
+  };
+  if (incomingUpdatedAt > wbLastLocalUpdatedAt) {
+    wbLastLocalUpdatedAt = incomingUpdatedAt;
+  }
+  return true;
 }
 
 function renderGameDetail() {
   const game = appState.gamesList.find((g) => g.id === currentGameId);
   if (!game) return;
 
-  syncWhiteboardFromGame(game);
+  const wbDidSync = syncWhiteboardFromGame(game);
 
   const gamePrints = appState.screenshotsList.filter((s) => s.gameId === game.id);
   const statusKey = game.status || 'PLAYING';
@@ -851,7 +893,7 @@ function renderGameDetail() {
   const shotHoursInput = document.getElementById('screenshot-hours-input');
   const sortPrintsSelect = document.getElementById('sort-prints-select');
 
-  if (winTitle) winTitle.textContent = `${game.name.toUpperCase()} • GALERIA & WHITEBOARD`;
+  if (winTitle) winTitle.textContent = game.name.toUpperCase();
   if (nameEl) nameEl.textContent = game.name;
   if (platEl) platEl.textContent = game.platform || 'CLOUD PRINTS';
   if (coverEl) coverEl.src = game.coverUrl || getFallbackCover(game);
@@ -917,8 +959,15 @@ function renderGameDetail() {
   updateSyncUI();
   updateGameWhiteboardCounters(gamePrints.length);
   renderScreenshotsGrid(gamePrints);
-  if (!wbIsInteracting) {
+  const isEditingWbNow =
+    wbIsInteracting ||
+    isWhiteboardTextFocused() ||
+    wbSaveDebounceTimer !== null ||
+    Date.now() - wbLastLocalMutationAt < 3500;
+  if (!isEditingWbNow) {
     renderWhiteboard();
+  } else {
+    renderWhiteboardDrawer();
   }
 }
 
@@ -1034,9 +1083,181 @@ function resetGalleryFilters() {
   }
 }
 
+function syncBulkNameFieldsUI() {
+  const mode = document.getElementById('bulk-name-mode')?.value || 'keep';
+  const fieldsWrap = document.getElementById('bulk-name-fields-wrap');
+  const seqWrap = document.getElementById('bulk-seq-start-wrap');
+  const nameInput = document.getElementById('bulk-name-input');
+
+  if (fieldsWrap) {
+    fieldsWrap.classList.toggle('hidden', mode === 'keep');
+  }
+  if (seqWrap) {
+    seqWrap.classList.toggle('hidden', mode !== 'sequence');
+  }
+  if (nameInput) {
+    if (mode === 'sequence') {
+      nameInput.placeholder = 'Ex: Templo da Floresta (vira #1, #2...)';
+    } else if (mode === 'prefix') {
+      nameInput.placeholder = 'Ex: [Cap. 3]';
+    } else {
+      nameInput.placeholder = 'Ex: Luta contra Ganondorf';
+    }
+  }
+}
+
+function updateBulkPrintsCounterUI() {
+  const toggleBtn = document.getElementById('btn-toggle-bulk-prints');
+  const panel = document.getElementById('bulk-prints-panel');
+  const countEl = document.getElementById('bulk-selected-count');
+
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('is-active', bulkEditMode);
+    toggleBtn.setAttribute('aria-pressed', bulkEditMode ? 'true' : 'false');
+    toggleBtn.textContent = bulkEditMode
+      ? `☑ EDITANDO EM MASSA (${bulkSelectedIds.size})`
+      : '☑ EDITAR EM MASSA';
+  }
+  if (panel) {
+    panel.classList.toggle('hidden', !bulkEditMode);
+  }
+  if (countEl) {
+    const n = bulkSelectedIds.size;
+    countEl.textContent = `${n} ${n === 1 ? 'selecionada' : 'selecionadas'}`;
+  }
+  syncBulkNameFieldsUI();
+}
+
+function syncBulkCardsSelectionDOM() {
+  const grid = document.getElementById('screenshots-grid');
+  if (!grid) return;
+  grid.querySelectorAll('[data-bulk-card-id]').forEach((cardEl) => {
+    const shotId = cardEl.getAttribute('data-bulk-card-id');
+    const isSel = Boolean(shotId && bulkSelectedIds.has(shotId));
+    cardEl.classList.toggle('print-card-bulk-selected', bulkEditMode && isSel);
+    const checkEl = cardEl.querySelector('[data-bulk-check]');
+    if (checkEl) {
+      checkEl.classList.toggle('is-checked', isSel);
+      checkEl.textContent = isSel ? '✓' : '';
+    }
+    const actionLabel = cardEl.querySelector('[data-card-action-label]');
+    if (actionLabel && bulkEditMode) {
+      actionLabel.textContent = isSel ? '✓ SELECIONADA' : 'MARCAR ☐';
+      actionLabel.className = isSel
+        ? 'text-[#16857f] font-bold'
+        : 'text-[#593e99] font-bold';
+    }
+  });
+  updateBulkPrintsCounterUI();
+}
+
+function setBulkEditMode(enabled) {
+  bulkEditMode = Boolean(enabled);
+  if (!bulkEditMode) {
+    bulkSelectedIds.clear();
+    bulkLastClickedIndex = null;
+  }
+  if (currentGameId) {
+    renderScreenshotsGrid(appState.screenshotsList.filter((s) => s.gameId === currentGameId));
+  } else {
+    updateBulkPrintsCounterUI();
+  }
+}
+
+async function applyBulkPrintsEdit() {
+  if (!currentGameId) return;
+  if (bulkSelectedIds.size === 0) {
+    showToast('Selecione pelo menos 1 print clicando nos cards abaixo!', 'info');
+    return;
+  }
+
+  const nameMode = document.getElementById('bulk-name-mode')?.value || 'keep';
+  const rawName = (document.getElementById('bulk-name-input')?.value || '').trim();
+  const seqStart = Math.max(
+    1,
+    parseInt(document.getElementById('bulk-seq-start')?.value || '1', 10) || 1
+  );
+  const nextTag = document.getElementById('bulk-tag-select')?.value || 'KEEP';
+
+  if (nameMode === 'keep' && nextTag === 'KEEP') {
+    showToast('Escolha uma ação para o nome e/ou uma nova categoria para aplicar.', 'info');
+    return;
+  }
+
+  if (nameMode !== 'keep' && !rawName) {
+    showToast('Digite o novo nome ou prefixo para aplicar nas prints selecionadas.', 'error');
+    document.getElementById('bulk-name-input')?.focus();
+    return;
+  }
+
+  // Ordenar as prints selecionadas na mesma ordem visual que aparece na galeria
+  const visibleSelected = currentFilteredScreenshots.filter((s) => bulkSelectedIds.has(s.id));
+  const visibleIdSet = new Set(visibleSelected.map((s) => s.id));
+  const hiddenSelected = sortGamePrintsList(
+    appState.screenshotsList.filter(
+      (s) => s.gameId === currentGameId && bulkSelectedIds.has(s.id) && !visibleIdSet.has(s.id)
+    ),
+    gallerySort
+  );
+  const orderedShots = [...visibleSelected, ...hiddenSelected];
+
+  if (orderedShots.length === 0) {
+    showToast('Nenhuma print válida selecionada.', 'info');
+    return;
+  }
+
+  const entries = orderedShots.map((shot, idx) => {
+    const patch = {};
+    if (nameMode === 'replace') {
+      patch.caption = rawName;
+    } else if (nameMode === 'sequence') {
+      const num = seqStart + idx;
+      patch.caption = rawName.endsWith('#') ? `${rawName}${num}` : `${rawName} #${num}`;
+    } else if (nameMode === 'prefix') {
+      const currentCap = (shot.caption || '').trim();
+      patch.caption = currentCap ? `${rawName} ${currentCap}` : rawName;
+    }
+    if (nextTag !== 'KEEP') {
+      patch.tag = nextTag;
+    }
+    return { id: shot.id, patch };
+  });
+
+  const applyBtn = document.getElementById('btn-bulk-apply');
+  if (applyBtn) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = 'SALVANDO...';
+  }
+
+  try {
+    const updatedCount = await store.bulkUpdateScreenshots(entries);
+    bulkEditMode = false;
+    bulkSelectedIds.clear();
+    bulkLastClickedIndex = null;
+    const nameInput = document.getElementById('bulk-name-input');
+    if (nameInput) nameInput.value = '';
+    updateBulkPrintsCounterUI();
+    showToast(`${updatedCount} print(s) atualizada(s) em massa com sucesso!`, 'success');
+  } catch (err) {
+    console.error('Erro na edição em massa:', err);
+    showToast('Erro ao atualizar prints em massa.', 'error');
+  } finally {
+    if (applyBtn) {
+      applyBtn.disabled = false;
+      applyBtn.textContent = '✓ APLICAR';
+    }
+  }
+}
+
 function renderScreenshotsGrid(gamePrints) {
   const grid = document.getElementById('screenshots-grid');
   if (!grid) return;
+
+  const validGameShotIds = new Set(gamePrints.map((s) => s.id));
+  for (const selId of Array.from(bulkSelectedIds)) {
+    if (!validGameShotIds.has(selId)) bulkSelectedIds.delete(selId);
+  }
+  updateBulkPrintsCounterUI();
 
   const query = gallerySearchQuery.toLowerCase().trim();
   const clearSearchBtn = document.getElementById('btn-clear-prints-search');
@@ -1135,10 +1356,42 @@ function renderScreenshotsGrid(gamePrints) {
   filtered.forEach((shot, index) => {
     const hasHours = shot.hoursAtCapture !== null && shot.hoursAtCapture !== undefined;
     const isOnBoard = onBoardShotIds.has(shot.id);
+    const isBulkSel = bulkEditMode && bulkSelectedIds.has(shot.id);
     const card = document.createElement('div');
-    card.className =
-      'bg-white border-[3px] border-[#11111e] pixel-shadow-sm flex flex-col overflow-hidden cursor-pointer group hover:-translate-y-1 transition-transform';
-    card.addEventListener('click', () => openViewer(index));
+    card.setAttribute('data-bulk-card-id', shot.id);
+    card.className = `bg-white border-[3px] border-[#11111e] pixel-shadow-sm flex flex-col overflow-hidden cursor-pointer group hover:-translate-y-1 transition-transform ${
+      bulkEditMode ? 'print-card-bulk-mode' : ''
+    } ${isBulkSel ? 'print-card-bulk-selected' : ''}`;
+
+    card.addEventListener('click', (e) => {
+      if (bulkEditMode) {
+        e.preventDefault();
+        const willSelect = !bulkSelectedIds.has(shot.id);
+        if (
+          e.shiftKey &&
+          bulkLastClickedIndex !== null &&
+          bulkLastClickedIndex >= 0 &&
+          bulkLastClickedIndex < filtered.length
+        ) {
+          const from = Math.min(bulkLastClickedIndex, index);
+          const to = Math.max(bulkLastClickedIndex, index);
+          for (let i = from; i <= to; i++) {
+            const targetId = filtered[i]?.id;
+            if (!targetId) continue;
+            if (willSelect) bulkSelectedIds.add(targetId);
+            else bulkSelectedIds.delete(targetId);
+          }
+        } else if (willSelect) {
+          bulkSelectedIds.add(shot.id);
+        } else {
+          bulkSelectedIds.delete(shot.id);
+        }
+        bulkLastClickedIndex = index;
+        syncBulkCardsSelectionDOM();
+        return;
+      }
+      openViewer(index);
+    });
 
     card.innerHTML = `
       <div class="relative bg-[#141236] aspect-video overflow-hidden border-b-2 border-[#11111e]">
@@ -1148,7 +1401,14 @@ function renderScreenshotsGrid(gamePrints) {
           class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           loading="lazy"
         />
-        <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1">
+        <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1.5">
+          ${
+            bulkEditMode
+              ? `<span data-bulk-check class="bulk-check-indicator ${
+                  isBulkSel ? 'is-checked' : ''
+                }">${isBulkSel ? '✓' : ''}</span>`
+              : ''
+          }
           <span class="px-2 py-0.5 bg-[#f7c548] text-[#11111e] border border-[#11111e] text-[10px] font-bold">
             ${escapeHtml(shot.tag || 'GAMEPLAY')}
           </span>
@@ -1197,7 +1457,19 @@ function renderScreenshotsGrid(gamePrints) {
         </p>
         <div class="flex items-center justify-between text-[10px] font-semibold text-[#593e99]">
           <span>${escapeHtml(formatDatePtBR(shot.createdAt))}</span>
-          <span class="text-[#f37335] font-bold">AMPLIAR ⤢</span>
+          <span data-card-action-label class="${
+            bulkEditMode
+              ? isBulkSel
+                ? 'text-[#16857f] font-bold'
+                : 'text-[#593e99] font-bold'
+              : 'text-[#f37335] font-bold'
+          }">${
+            bulkEditMode
+              ? isBulkSel
+                ? '✓ SELECIONADA'
+                : 'MARCAR ☐'
+              : 'AMPLIAR ⤢'
+          }</span>
         </div>
       </div>
     `;
@@ -1250,6 +1522,10 @@ function persistWhiteboardNow() {
     clearTimeout(wbSaveDebounceTimer);
     wbSaveDebounceTimer = null;
   }
+  const now = Date.now();
+  wbWorking.updatedAt = now;
+  wbLastLocalUpdatedAt = now;
+  wbLastLocalMutationAt = now;
   updateGameWhiteboardCounters();
   saveViewportLocally(currentGameId, wbWorking.viewport);
   store.saveGameWhiteboard(currentGameId, wbWorking, { silent: true }).catch((err) => {
@@ -1257,14 +1533,22 @@ function persistWhiteboardNow() {
   });
 }
 
-function persistWhiteboardDebounced(delayMs = 320) {
+function persistWhiteboardDebounced(delayMs = 700) {
   if (!currentGameId) return;
+  const now = Date.now();
+  wbWorking.updatedAt = now;
+  wbLastLocalUpdatedAt = now;
+  wbLastLocalMutationAt = now;
   updateGameWhiteboardCounters();
   saveViewportLocally(currentGameId, wbWorking.viewport);
   if (wbSaveDebounceTimer) clearTimeout(wbSaveDebounceTimer);
   wbSaveDebounceTimer = setTimeout(() => {
     wbSaveDebounceTimer = null;
     if (currentGameId) {
+      const flushTs = Date.now();
+      wbWorking.updatedAt = flushTs;
+      wbLastLocalUpdatedAt = flushTs;
+      wbLastLocalMutationAt = flushTs;
       store.saveGameWhiteboard(currentGameId, wbWorking, { silent: true }).catch((err) => {
         console.error('Erro ao salvar whiteboard:', err);
       });
@@ -1630,7 +1914,7 @@ function addStickyNoteToWhiteboard(worldX = null, worldY = null) {
     x,
     y,
     width: 240,
-    title: 'PISTA / TEORIA',
+    title: '',
     text: '',
     color: 'yellow',
     zIndex: getNextWbZIndex()
@@ -2244,15 +2528,7 @@ function renderWhiteboardInspector() {
 
       box.innerHTML = `
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="font-pixel text-[9px] text-[#593e99]">📝 NOTA:</span>
-          <input
-            id="wb-insp-note-title"
-            type="text"
-            maxlength="60"
-            value="${escapeHtml(node.title || '')}"
-            placeholder="Título da nota..."
-            class="px-2 py-1 bg-white border-2 border-[#11111e] text-xs font-bold w-40 sm:w-48 focus:outline-none"
-          />
+          <span class="font-pixel text-[9px] text-[#593e99]">📝 POST-IT:</span>
           <div class="flex items-center gap-1">${noteSwatches}</div>
           <button type="button" id="wb-insp-node-pin" class="wb-tool-btn !py-1 !px-2 text-[10px] !bg-[#20b2aa]">
             📍 CONECTAR NOTA
@@ -2263,21 +2539,17 @@ function renderWhiteboardInspector() {
         </div>
       `;
 
-      const titleInput = document.getElementById('wb-insp-note-title');
-      titleInput?.addEventListener('input', (e) => {
-        node.title = e.target.value;
-        const headerTitle = document.querySelector(
-          `[data-wb-node-id="${CSS.escape(node.id)}"] [data-wb-node-title]`
-        );
-        if (headerTitle) headerTitle.textContent = node.title || 'NOTA';
-        persistWhiteboardDebounced();
-      });
-
       box.querySelectorAll('[data-insp-note-theme]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          node.color = btn.getAttribute('data-insp-note-theme') || 'yellow';
+          const nextTheme = btn.getAttribute('data-insp-note-theme') || 'yellow';
+          node.color = nextTheme;
+          const noteEl = document.querySelector(`[data-wb-node-id="${CSS.escape(node.id)}"]`);
+          if (noteEl) {
+            WB_NOTE_THEMES.forEach((t) => noteEl.classList.remove(`wb-note-${t.key}`));
+            noteEl.classList.add(`wb-note-${nextTheme}`);
+          }
           persistWhiteboardNow();
-          renderWhiteboard();
+          renderWhiteboardInspector();
         });
       });
 
@@ -2652,7 +2924,7 @@ function renderWhiteboard() {
 
       nodesLayer.appendChild(nodeEl);
     } else {
-      // Sticky Note Node
+      // Post-it Sticky Note Node (clean post-it without title header)
       const isSelected = wbSelection?.type === 'node' && wbSelection.id === node.id;
       const themeClass = `wb-note-${WB_NOTE_THEMES.some((t) => t.key === node.color) ? node.color : 'yellow'}`;
       const nodeEl = document.createElement('div');
@@ -2664,34 +2936,42 @@ function renderWhiteboard() {
       nodeEl.style.zIndex = String(node.zIndex || 1);
 
       nodeEl.innerHTML = `
-        <div class="wb-node-header">
-          <span data-wb-node-title class="text-[10.5px] font-bold truncate">
-            ${escapeHtml(node.title || 'PISTA / TEORIA')}
-          </span>
-          <div class="flex items-center gap-1 flex-shrink-0">
-            <button type="button" data-wb-note-pin class="wb-node-mini-btn" title="Conectar esta nota a um ponto">📍</button>
-            <button type="button" data-wb-card-remove class="wb-node-mini-btn hover:!bg-[#f37335]" title="Excluir nota">×</button>
-          </div>
+        <div class="wb-postit-strip" title="Arraste pela borda superior para mover o post-it">
+          <button type="button" data-wb-note-pin class="wb-node-mini-btn" title="Conectar este post-it a um ponto">📍</button>
+          <button type="button" data-wb-card-remove class="wb-node-mini-btn hover:!bg-[#f37335]" title="Excluir post-it">×</button>
         </div>
         <div class="wb-node-surface wb-note-body">
           <textarea
             class="wb-note-textarea"
-            placeholder="Escreva sua anotação, pista ou teoria..."
+            placeholder="Escreva sua nota..."
             aria-label="Texto da nota"
-          >${escapeHtml(node.text || '')}</textarea>
+          ></textarea>
         </div>
         <div class="wb-resize-handle" title="Arraste para redimensionar"></div>
       `;
 
-      const headerEl = nodeEl.querySelector('.wb-node-header');
+      const stripEl = nodeEl.querySelector('.wb-postit-strip');
       const surfaceEl = nodeEl.querySelector('.wb-node-surface');
       const textareaEl = nodeEl.querySelector('.wb-note-textarea');
       const resizeEl = nodeEl.querySelector('.wb-resize-handle');
 
-      if (headerEl) attachNodeDragBehavior(headerEl, node, nodeEl);
+      if (textareaEl) {
+        textareaEl.value = node.text || '';
+      }
+
+      if (stripEl) attachNodeDragBehavior(stripEl, node, nodeEl);
       if (resizeEl) attachNodeResizeBehavior(resizeEl, node, nodeEl);
 
+      textareaEl?.addEventListener('pointerdown', (ev) => {
+        if (wbSpacePressed || wbTool === 'connect' || wbConnectingFromPinId || ev.shiftKey || WB_DRAW_TOOLS.has(wbTool)) {
+          return;
+        }
+        ev.stopPropagation();
+      });
+
       textareaEl?.addEventListener('focus', () => {
+        node.zIndex = getNextWbZIndex();
+        nodeEl.style.zIndex = String(node.zIndex);
         wbSelection = { type: 'node', id: node.id };
         document.querySelectorAll('.wb-node').forEach((el) => {
           el.classList.toggle('is-selected', el === nodeEl);
@@ -2701,7 +2981,13 @@ function renderWhiteboard() {
 
       textareaEl?.addEventListener('input', (ev) => {
         node.text = ev.target.value;
-        persistWhiteboardDebounced();
+        persistWhiteboardDebounced(700);
+      });
+
+      textareaEl?.addEventListener('blur', () => {
+        if (wbSaveDebounceTimer) {
+          persistWhiteboardNow();
+        }
       });
 
       nodeEl.querySelector('[data-wb-note-pin]')?.addEventListener('click', (ev) => {
@@ -3056,17 +3342,14 @@ async function exportWhiteboardAsPng() {
       const themeObj = WB_NOTE_THEMES.find((t) => t.key === node.color) || WB_NOTE_THEMES[0];
       ctx.fillStyle = themeObj.hex;
       ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = 'rgba(17, 17, 30, 0.12)';
-      ctx.fillRect(x, y, w, headerH);
+      ctx.fillStyle = 'rgba(17, 17, 30, 0.08)';
+      ctx.fillRect(x, y, w, Math.min(22, headerH));
 
       ctx.fillStyle = '#11111e';
-      ctx.font = 'bold 11px "IBM Plex Mono", monospace';
-      ctx.fillText((node.title || 'PISTA / TEORIA').slice(0, 30), x + 8, y + 19);
-
-      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.font = '600 12.5px "IBM Plex Mono", monospace';
       const lines = String(node.text || '').split('\n');
-      let ty = y + headerH + 20;
-      const maxTextW = w - 20;
+      let ty = y + Math.min(22, headerH) + 20;
+      const maxTextW = w - 24;
       lines.forEach((rawLine) => {
         const words = rawLine.split(/\s+/);
         let cur = '';
@@ -3665,17 +3948,57 @@ function drawCoverFitImage(ctx, img, x, y, w, h) {
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 
+const SHARE_CARD_HEADLINES = {
+  COMPLETED: '🏆 JOGO ZERADO!',
+  MASTERED: '💎 PLATINADO • 100%',
+  PLAYING: '🎮 JOGANDO AGORA',
+  PAUSED: '⏸ JOGO EM PAUSA',
+  BACKLOG: '📌 NA FILA'
+};
+
+function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 2) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines = [];
+  let current = '';
+  for (const wd of words) {
+    const test = current ? `${current} ${wd}` : wd;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      if (lines.length >= maxLines) {
+        const lastIdx = lines.length - 1;
+        let truncated = lines[lastIdx];
+        while (truncated.length > 3 && ctx.measureText(`${truncated}…`).width > maxWidth) {
+          truncated = truncated.slice(0, -1);
+        }
+        lines[lastIdx] = `${truncated}…`;
+        return lines;
+      }
+      current = wd;
+    } else {
+      current = test;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  return lines;
+}
+
 async function renderShareCardCanvas() {
   const canvas = document.getElementById('share-card-canvas');
   if (!canvas || !currentGameId) return;
   const game = appState.gamesList.find((g) => g.id === currentGameId);
   if (!game) return;
 
+  if (canvas.width !== 1080) canvas.width = 1080;
+  if (canvas.height !== 1920) canvas.height = 1920;
+
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = 1080;
+  const H = 1920;
   const themeKey = document.getElementById('share-card-theme')?.value || 'cloud';
   const includeNotes = Boolean(document.getElementById('share-card-include-notes')?.checked);
   const includeMosaic = Boolean(document.getElementById('share-card-include-mosaic')?.checked);
@@ -3683,7 +4006,10 @@ async function renderShareCardCanvas() {
 
   const loadImg = (src) =>
     new Promise((resolve) => {
-      if (!src) { resolve(null); return; }
+      if (!src) {
+        resolve(null);
+        return;
+      }
       const im = new Image();
       im.crossOrigin = 'anonymous';
       im.onload = () => resolve(im);
@@ -3691,224 +4017,307 @@ async function renderShareCardCanvas() {
       im.src = src;
     });
 
-  // Outer Neo-90s background grid
+  // 1. Fundo Neo-90s Vertical (1080x1920)
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   bgGrad.addColorStop(0, t.bg1);
   bgGrad.addColorStop(1, t.bg2);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  for (let gx = 0; gx < W; gx += 24) ctx.fillRect(gx, 0, 1, H);
-  for (let gy = 0; gy < H; gy += 24) ctx.fillRect(0, gy, W, 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.055)';
+  for (let gx = 0; gx < W; gx += 32) ctx.fillRect(gx, 0, 1, H);
+  for (let gy = 0; gy < H; gy += 32) ctx.fillRect(0, gy, W, 1);
 
-  // Main OS window frame
-  const wx = 44;
-  const wy = 40;
-  const ww = W - 88;
-  const wh = H - 80;
+  // 2. Moldura Principal estilo Neo-OS (sem nome "Cloud Prints")
+  const wx = 46;
+  const wy = 52;
+  const ww = W - 92; // 988
+  const wh = H - 104; // 1816
   ctx.fillStyle = '#090912';
-  ctx.fillRect(wx + 10, wy + 10, ww, wh);
+  ctx.fillRect(wx + 14, wy + 14, ww, wh);
   ctx.fillStyle = t.cardBg;
   ctx.fillRect(wx, wy, ww, wh);
   ctx.strokeStyle = '#11111e';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 6;
   ctx.strokeRect(wx, wy, ww, wh);
 
-  // OS Titlebar
-  const tbH = 48;
+  // 3. Barra de Título de Conquista / Status do Jogo
+  const tbH = 84;
   ctx.fillStyle = t.bar;
   ctx.fillRect(wx, wy, ww, tbH);
   ctx.fillStyle = '#11111e';
-  ctx.fillRect(wx, wy + tbH - 4, ww, 4);
+  ctx.fillRect(wx, wy + tbH - 5, ww, 5);
 
+  const statusKey = game.status || 'PLAYING';
+  const headline = SHARE_CARD_HEADLINES[statusKey] || SHARE_CARD_HEADLINES.PLAYING;
   ctx.fillStyle = '#f7ebd5';
-  ctx.font = 'bold 18px "Press Start 2P", "IBM Plex Mono", monospace';
-  ctx.fillText('CLOUD PRINTS • GAME CARD', wx + 22, wy + 31);
+  ctx.font = 'bold 26px "Press Start 2P", "IBM Plex Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(headline, wx + 28, wy + 53);
 
-  // Fake window buttons
+  // Botões decorativos da janela Neo-OS
   ['-', '□', '×'].forEach((sym, i) => {
-    const bx = wx + ww - 38 - (2 - i) * 34;
+    const bx = wx + ww - 54 - (2 - i) * 44;
+    const by = wy + 23;
     ctx.fillStyle = t.cardBg;
-    ctx.fillRect(bx, wy + 11, 26, 26);
+    ctx.fillRect(bx, by, 34, 34);
     ctx.strokeStyle = '#11111e';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(bx, wy + 11, 26, 26);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx, by, 34, 34);
     ctx.fillStyle = '#11111e';
-    ctx.font = 'bold 16px "IBM Plex Mono", monospace';
+    ctx.font = 'bold 20px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(sym, bx + 13, wy + 30);
+    ctx.fillText(sym, bx + 17, by + 24);
   });
   ctx.textAlign = 'left';
 
-  // Left Cover (2:3)
-  const coverX = wx + 34;
-  const coverY = wy + tbH + 34;
-  const coverW = 300;
-  const coverH = 450;
+  // Preparar dados do jogo e prints favoritas
+  const padX = 46;
+  const ix = wx + padX;
+  const iw = ww - padX * 2; // 896
+  const bodyTop = wy + tbH;
+  const bodyBottom = wy + wh - 42;
+
+  const cleanNotes = (game.notes || '').trim();
+  const hasNotes = includeNotes && cleanNotes.length > 0;
+
+  const gamePrints = appState.screenshotsList.filter((s) => s.gameId === game.id);
+  const favPrintsOnly = [...gamePrints]
+    .filter((s) => Boolean(s.favorite))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const fallbackPrints = [...gamePrints].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const chosenPrints = (favPrintsOnly.length > 0 ? favPrintsOnly : fallbackPrints).slice(0, 3);
+  const hasPrints = includeMosaic && chosenPrints.length > 0;
+
+  // Dimensionar capa dinamicamente para equilíbrio vertical perfeito no 9:16
+  let coverW = 300;
+  if (!hasPrints && !hasNotes) {
+    coverW = 520;
+  } else if (!hasPrints && hasNotes) {
+    coverW = 430;
+  } else if (hasPrints && !hasNotes) {
+    coverW = 336;
+  } else {
+    coverW = 286;
+  }
+  const coverH = Math.round(coverW * 1.5);
+
+  ctx.font = 'bold 40px "IBM Plex Mono", monospace';
+  const titleLines = wrapCanvasTextLines(ctx, String(game.name || 'JOGO').toUpperCase(), iw - 110, 2);
+  const titleBlockH = titleLines.length * 48;
+
+  const kpiH = hasPrints ? 132 : 164;
+  const notesMaxLines = hasPrints ? 3 : 5;
+  ctx.font = '600 22px "IBM Plex Mono", monospace';
+  const noteLines = hasNotes ? wrapCanvasTextLines(ctx, cleanNotes, iw - 48, notesMaxLines) : [];
+  const notesBoxH = hasNotes ? 58 + noteLines.length * 31 + 18 : 0;
+
+  // Se não houver vitrine de prints, centralizar verticalmente todo o conjunto
+  let cy = bodyTop + 36;
+  if (!hasPrints) {
+    const fixedContentH =
+      coverH + 28 + 42 + 22 + titleBlockH + 22 + kpiH + (hasNotes ? 26 + notesBoxH : 0);
+    const availBodyH = bodyBottom - bodyTop;
+    cy = bodyTop + Math.max(36, Math.round((availBodyH - fixedContentH) / 2));
+  }
+
+  // 4. Capa Vertical do Jogo (2:3) centralizada com sombra pixelada
+  const coverX = Math.round(wx + (ww - coverW) / 2);
+  const coverY = cy;
   ctx.fillStyle = '#11111e';
-  ctx.fillRect(coverX + 7, coverY + 7, coverW, coverH);
+  ctx.fillRect(coverX + 10, coverY + 10, coverW, coverH);
   ctx.fillStyle = '#141236';
   ctx.fillRect(coverX, coverY, coverW, coverH);
+
   const coverImg = await loadImg(game.coverUrl || getFallbackCover(game));
   if (coverImg) {
     drawCoverFitImage(ctx, coverImg, coverX, coverY, coverW, coverH);
   }
   ctx.strokeStyle = '#11111e';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.strokeRect(coverX, coverY, coverW, coverH);
+  cy += coverH + 28;
 
-  // Right Info Column
-  const rx = coverX + coverW + 42;
-  const rw = wx + ww - rx - 34;
-  let cy = coverY + 6;
+  // 5. Pílulas Centralizadas: Plataforma (sem "CLOUD PRINTS") + Data
+  const rawPlat = String(game.platform || '').trim();
+  const cleanPlat =
+    rawPlat && rawPlat.toUpperCase() !== 'CLOUD PRINTS' ? rawPlat.toUpperCase().slice(0, 30) : '';
+  const dateLabel = `📅 ${new Date().toLocaleDateString('pt-BR')}`;
 
-  // Platform + Status Badges
-  const statusMeta = getStatusMeta(game.status || 'PLAYING');
-  const platText = (game.platform || 'CLOUD PRINTS').toUpperCase().slice(0, 26);
-  ctx.font = 'bold 14px "IBM Plex Mono", monospace';
-  const platW = ctx.measureText(platText).width + 24;
-  ctx.fillStyle = '#593e99';
-  ctx.fillRect(rx, cy, platW, 32);
-  ctx.strokeStyle = '#11111e';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(rx, cy, platW, 32);
-  ctx.fillStyle = '#f7c548';
-  ctx.fillText(platText, rx + 12, cy + 21);
+  ctx.font = 'bold 19px "IBM Plex Mono", monospace';
+  const pills = [];
+  if (cleanPlat) {
+    pills.push({ text: cleanPlat, bg: '#593e99', fg: '#f7c548' });
+  }
+  const statusMeta = getStatusMeta(statusKey);
+  pills.push({ text: `${statusMeta.icon} ${statusMeta.label}`, bg: t.accent, fg: '#11111e' });
+  pills.push({ text: dateLabel, bg: '#fffdf7', fg: '#11111e' });
 
-  const stText = `${statusMeta.icon} ${statusMeta.label}`;
-  const stW = ctx.measureText(stText).width + 24;
-  ctx.fillStyle = t.accent;
-  ctx.fillRect(rx + platW + 12, cy, stW, 32);
-  ctx.strokeRect(rx + platW + 12, cy, stW, 32);
-  ctx.fillStyle = '#11111e';
-  ctx.fillText(stText, rx + platW + 24, cy + 21);
-  cy += 52;
+  const pillGap = 14;
+  const pillH = 42;
+  const pillWidths = pills.map((p) => Math.ceil(ctx.measureText(p.text).width) + 32);
+  const totalPillsW = pillWidths.reduce((acc, w) => acc + w, 0) + pillGap * (pills.length - 1);
+  let px = Math.round(wx + (ww - totalPillsW) / 2);
 
-  // Game Title (wrapped up to 2 lines)
-  ctx.fillStyle = '#11111e';
-  ctx.font = 'bold 34px "IBM Plex Mono", monospace';
-  const titleWords = String(game.name || 'JOGO').toUpperCase().split(/\s+/);
-  const titleLines = [];
-  let line = '';
-  titleWords.forEach((wd) => {
-    const test = line ? `${line} ${wd}` : wd;
-    if (ctx.measureText(test).width > rw && line) {
-      titleLines.push(line);
-      line = wd;
-    } else {
-      line = test;
-    }
+  pills.forEach((p, idx) => {
+    const pw = pillWidths[idx];
+    ctx.fillStyle = '#11111e';
+    ctx.fillRect(px + 3, cy + 3, pw, pillH);
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(px, cy, pw, pillH);
+    ctx.strokeStyle = '#11111e';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(px, cy, pw, pillH);
+    ctx.fillStyle = p.fg;
+    ctx.textAlign = 'center';
+    ctx.fillText(p.text, px + pw / 2, cy + 28);
+    px += pw + pillGap;
   });
-  if (line) titleLines.push(line);
-  titleLines.slice(0, 2).forEach((ln) => {
-    ctx.fillText(ln, rx, cy + 28);
-    cy += 42;
-  });
-  cy += 8;
+  ctx.textAlign = 'left';
+  cy += pillH + 22;
 
-  // KPI Chips: Hours, Rating, Prints
-  const gamePrints = appState.screenshotsList.filter((s) => s.gameId === game.id);
+  // 6. Nome do Jogo em Destaque Centralizado
+  ctx.fillStyle = '#11111e';
+  ctx.font = 'bold 40px "IBM Plex Mono", monospace';
+  ctx.textAlign = 'center';
+  titleLines.forEach((ln) => {
+    ctx.fillText(ln, wx + ww / 2, cy + 34);
+    cy += 48;
+  });
+  ctx.textAlign = 'left';
+  cy += 22;
+
+  // 7. Dupla de Destaques Principais: TEMPO QUE LEVOU + NOTA FINAL (Sem quantidade de prints!)
   const hoursTxt = formatHoursLabel(game.hoursPlayed);
   const rating = Math.min(5, Math.max(0, Math.round(Number(game.rating) || 0)));
   const starsTxt = rating > 0 ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : 'SEM NOTA';
+  const timeTitle =
+    statusKey === 'COMPLETED' || statusKey === 'MASTERED' ? 'TEMPO QUE LEVOU' : 'TEMPO DE JOGO';
 
-  const kpis = [
-    { label: 'TEMPO JOGADO', val: hoursTxt, bg: '#141236', fg: '#f7c548' },
-    { label: 'AVALIAÇÃO', val: starsTxt, bg: '#fffdf7', fg: '#f37335' },
-    { label: 'PRINTS SALVAS', val: String(gamePrints.length), bg: '#fffdf7', fg: '#16857f' }
-  ];
-  const kpiGap = 14;
-  const kpiW = Math.floor((rw - kpiGap * 2) / 3);
-  kpis.forEach((k, i) => {
-    const kx = rx + i * (kpiW + kpiGap);
+  const kpiGap = 24;
+  const kpiW = Math.floor((iw - kpiGap) / 2);
+
+  // Card 1: Tempo
+  ctx.fillStyle = '#11111e';
+  ctx.fillRect(ix + 6, cy + 6, kpiW, kpiH);
+  ctx.fillStyle = '#141236';
+  ctx.fillRect(ix, cy, kpiW, kpiH);
+  ctx.strokeStyle = '#11111e';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(ix, cy, kpiW, kpiH);
+
+  ctx.fillStyle = '#9ed8d7';
+  ctx.font = 'bold 18px "IBM Plex Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(timeTitle, ix + kpiW / 2, cy + 38);
+
+  ctx.fillStyle = '#f7c548';
+  ctx.font = 'bold 46px "IBM Plex Mono", monospace';
+  ctx.fillText(`⏱ ${hoursTxt}`, ix + kpiW / 2, cy + kpiH - 28);
+
+  // Card 2: Nota Final
+  const kx2 = ix + kpiW + kpiGap;
+  ctx.fillStyle = '#11111e';
+  ctx.fillRect(kx2 + 6, cy + 6, kpiW, kpiH);
+  ctx.fillStyle = '#fffdf7';
+  ctx.fillRect(kx2, cy, kpiW, kpiH);
+  ctx.strokeStyle = '#11111e';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(kx2, cy, kpiW, kpiH);
+
+  ctx.fillStyle = '#593e99';
+  ctx.font = 'bold 18px "IBM Plex Mono", monospace';
+  ctx.fillText(rating > 0 ? `NOTA FINAL (${rating}/5)` : 'AVALIAÇÃO', kx2 + kpiW / 2, cy + 38);
+
+  ctx.fillStyle = rating > 0 ? '#f37335' : '#8b7fb8';
+  ctx.font = rating > 0 ? 'bold 42px "IBM Plex Mono", monospace' : 'bold 30px "IBM Plex Mono", monospace';
+  ctx.fillText(starsTxt, kx2 + kpiW / 2, cy + kpiH - 30);
+
+  ctx.textAlign = 'left';
+  cy += kpiH + 26;
+
+  // 8. Caixa de Review / Comentário (Opcional)
+  if (hasNotes && noteLines.length > 0) {
     ctx.fillStyle = '#11111e';
-    ctx.fillRect(kx + 4, cy + 4, kpiW, 74);
-    ctx.fillStyle = k.bg;
-    ctx.fillRect(kx, cy, kpiW, 74);
-    ctx.strokeStyle = '#11111e';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(kx, cy, kpiW, 74);
-
-    ctx.fillStyle = i === 0 ? '#9ed8d7' : '#593e99';
-    ctx.font = 'bold 11px "IBM Plex Mono", monospace';
-    ctx.fillText(k.label, kx + 14, cy + 24);
-
-    ctx.fillStyle = k.fg;
-    ctx.font = i === 1 ? 'bold 21px "IBM Plex Mono", monospace' : 'bold 26px "IBM Plex Mono", monospace';
-    ctx.fillText(k.val, kx + 14, cy + 56);
-  });
-  cy += 98;
-
-  // Optional Notes / Review Box
-  const cleanNotes = (game.notes || '').trim();
-  if (includeNotes && cleanNotes) {
-    const boxH = includeMosaic && gamePrints.length > 0 ? 92 : 160;
+    ctx.fillRect(ix + 5, cy + 5, iw, notesBoxH);
     ctx.fillStyle = '#fffdf7';
-    ctx.fillRect(rx, cy, rw, boxH);
+    ctx.fillRect(ix, cy, iw, notesBoxH);
     ctx.strokeStyle = '#11111e';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(rx, cy, rw, boxH);
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(ix, cy, iw, notesBoxH);
 
     ctx.fillStyle = '#593e99';
-    ctx.font = 'bold 11px "IBM Plex Mono", monospace';
-    ctx.fillText('DIÁRIO / REVIEW:', rx + 14, cy + 20);
+    ctx.font = 'bold 17px "IBM Plex Mono", monospace';
+    ctx.fillText('💬 REVIEW / NOTAS:', ix + 22, cy + 34);
 
     ctx.fillStyle = '#11111e';
-    ctx.font = '600 15px "IBM Plex Mono", monospace';
-    const noteWords = cleanNotes.split(/\s+/);
-    let nLine = '';
-    let ny = cy + 44;
-    const maxLines = boxH > 120 ? 5 : 2;
-    let drawn = 0;
-    for (const wd of noteWords) {
-      const test = nLine ? `${nLine} ${wd}` : wd;
-      if (ctx.measureText(test).width > rw - 28 && nLine) {
-        ctx.fillText(nLine, rx + 14, ny);
-        drawn++;
-        if (drawn >= maxLines) break;
-        ny += 22;
-        nLine = wd;
-      } else {
-        nLine = test;
-      }
-    }
-    if (drawn < maxLines && nLine) {
-      ctx.fillText(nLine, rx + 14, ny);
-    }
-    cy += boxH + 18;
+    ctx.font = '600 22px "IBM Plex Mono", monospace';
+    let ny = cy + 70;
+    noteLines.forEach((ln) => {
+      ctx.fillText(ln, ix + 22, ny);
+      ny += 31;
+    });
+    cy += notesBoxH + 24;
   }
 
-  // Optional Mosaic of Favorite / Recent Prints
-  if (includeMosaic && gamePrints.length > 0) {
-    const remainingH = coverY + coverH - cy;
-    if (remainingH >= 80) {
-      const picks = [...gamePrints]
-        .sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)) || (b.createdAt || 0) - (a.createdAt || 0))
-        .slice(0, 3);
-      const mGap = 12;
-      const mW = Math.floor((rw - mGap * (picks.length - 1)) / picks.length);
-      const mH = Math.min(150, remainingH);
-      for (let i = 0; i < picks.length; i++) {
-        const mx = rx + i * (mW + mGap);
+  // 9. Vitrine de Prints Favoritas (Opcional — até 3 prints)
+  if (hasPrints) {
+    const remainingTotal = bodyBottom - cy;
+    if (remainingTotal >= 180) {
+      const sectionLabel =
+        favPrintsOnly.length > 0 ? '♥ PRINTS FAVORITAS' : '📸 MOMENTOS EM DESTAQUE';
+      ctx.fillStyle = '#593e99';
+      ctx.font = 'bold 18px "IBM Plex Mono", monospace';
+      ctx.fillText(sectionLabel, ix, cy + 20);
+      cy += 34;
+
+      const availH = bodyBottom - cy;
+      const gap = 18;
+
+      const drawFramedPrint = async (shot, pxRect, pyRect, pwRect, phRect) => {
+        ctx.fillStyle = '#11111e';
+        ctx.fillRect(pxRect + 5, pyRect + 5, pwRect, phRect);
         ctx.fillStyle = '#141236';
-        ctx.fillRect(mx, cy, mW, mH);
-        const pImg = await loadImg(picks[i].imageUrl);
-        if (pImg) {
-          drawCoverFitImage(ctx, pImg, mx, cy, mW, mH);
+        ctx.fillRect(pxRect, pyRect, pwRect, phRect);
+        const im = await loadImg(shot.imageUrl);
+        if (im) {
+          drawCoverFitImage(ctx, im, pxRect, pyRect, pwRect, phRect);
         }
         ctx.strokeStyle = '#11111e';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(mx, cy, mW, mH);
+        ctx.lineWidth = 4;
+        ctx.strokeRect(pxRect, pyRect, pwRect, phRect);
+      };
+
+      if (chosenPrints.length === 1) {
+        const h1 = Math.min(504, availH);
+        await drawFramedPrint(chosenPrints[0], ix, cy, iw, h1);
+      } else if (chosenPrints.length === 2) {
+        if (availH >= 520) {
+          const eachH = Math.min(340, Math.floor((availH - gap) / 2));
+          await drawFramedPrint(chosenPrints[0], ix, cy, iw, eachH);
+          await drawFramedPrint(chosenPrints[1], ix, cy + eachH + gap, iw, eachH);
+        } else {
+          const eachW = Math.floor((iw - gap) / 2);
+          const eachH = Math.min(320, availH);
+          await drawFramedPrint(chosenPrints[0], ix, cy, eachW, eachH);
+          await drawFramedPrint(chosenPrints[1], ix + eachW + gap, cy, eachW, eachH);
+        }
+      } else {
+        const heroH = Math.max(220, Math.round((availH - gap) * 0.58));
+        const bottomH = Math.max(150, availH - gap - heroH);
+        const bottomW = Math.floor((iw - gap) / 2);
+        await drawFramedPrint(chosenPrints[0], ix, cy, iw, heroH);
+        await drawFramedPrint(chosenPrints[1], ix, cy + heroH + gap, bottomW, bottomH);
+        await drawFramedPrint(
+          chosenPrints[2],
+          ix + bottomW + gap,
+          cy + heroH + gap,
+          bottomW,
+          bottomH
+        );
       }
     }
   }
-
-  // Footer signature inside OS window
-  const footerY = wy + wh - 24;
-  ctx.fillStyle = '#593e99';
-  ctx.font = 'bold 13px "IBM Plex Mono", monospace';
-  ctx.fillText(`Gerado com CLOUD PRINTS • ${new Date().toLocaleDateString('pt-BR')}`, wx + 34, footerY);
 }
 
 function openShareCardModal() {
@@ -4597,45 +5006,8 @@ function updateViewerContent(preserveEditForm = false) {
 }
 
 // ============================================================================
-// 15. MASCOTE INTERATIVO & FILTRO CRT OPCIONAL
+// 15. MASCOTE INTERATIVO
 // ============================================================================
-
-function applyCrtState(enabled) {
-  document.body.classList.toggle('crt-enabled', enabled);
-  const navBtn = document.getElementById('btn-toggle-crt');
-  const footerBtn = document.getElementById('btn-toggle-crt-footer');
-
-  if (navBtn) {
-    navBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    navBtn.classList.toggle('bg-[#20b2aa]', enabled);
-    navBtn.classList.toggle('text-[#11111e]', enabled);
-    navBtn.classList.toggle('bg-[#232052]', !enabled);
-    navBtn.classList.toggle('text-[#f7ebd5]', !enabled);
-  }
-  if (footerBtn) {
-    footerBtn.textContent = enabled ? '📺 CRT: ON' : '📺 CRT: OFF';
-  }
-}
-
-function initCrtToggle() {
-  let saved = false;
-  try {
-    saved = localStorage.getItem(CRT_STORAGE_KEY) === '1';
-  } catch (_) {}
-  applyCrtState(saved);
-
-  const toggle = () => {
-    const next = !document.body.classList.contains('crt-enabled');
-    applyCrtState(next);
-    try {
-      localStorage.setItem(CRT_STORAGE_KEY, next ? '1' : '0');
-    } catch (_) {}
-    showToast(next ? 'Filtro CRT ativado! 📺' : 'Filtro CRT desativado.', 'info');
-  };
-
-  document.getElementById('btn-toggle-crt')?.addEventListener('click', toggle);
-  document.getElementById('btn-toggle-crt-footer')?.addEventListener('click', toggle);
-}
 
 function initInteractiveMascot() {
   const widget = document.getElementById('mascot-widget');
@@ -4665,6 +5037,7 @@ function populateTagSelects() {
   const uploadTagSelect = document.getElementById('screenshot-tag');
   const filterTagSelect = document.getElementById('filter-tag-select');
   const viewerEditTag = document.getElementById('viewer-edit-tag');
+  const bulkTagSelect = document.getElementById('bulk-tag-select');
 
   if (uploadTagSelect) {
     uploadTagSelect.innerHTML = PRINT_TAGS.map(
@@ -4680,6 +5053,11 @@ function populateTagSelects() {
     viewerEditTag.innerHTML = PRINT_TAGS.map(
       (t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`
     ).join('');
+  }
+  if (bulkTagSelect) {
+    bulkTagSelect.innerHTML =
+      '<option value="KEEP">Manter categoria atual</option>' +
+      PRINT_TAGS.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   }
 }
 
@@ -4883,6 +5261,42 @@ function bindEvents() {
   });
 
   document.getElementById('btn-reset-prints-filters')?.addEventListener('click', resetGalleryFilters);
+
+  // Edição em Massa de Nome e Categoria das Prints (GALERIA_PRINTS.EXE)
+  document.getElementById('btn-toggle-bulk-prints')?.addEventListener('click', () => {
+    setBulkEditMode(!bulkEditMode);
+  });
+
+  document.getElementById('btn-bulk-cancel')?.addEventListener('click', () => {
+    setBulkEditMode(false);
+  });
+
+  document.getElementById('btn-bulk-select-all')?.addEventListener('click', () => {
+    currentFilteredScreenshots.forEach((s) => bulkSelectedIds.add(s.id));
+    syncBulkCardsSelectionDOM();
+  });
+
+  document.getElementById('btn-bulk-select-none')?.addEventListener('click', () => {
+    bulkSelectedIds.clear();
+    bulkLastClickedIndex = null;
+    syncBulkCardsSelectionDOM();
+  });
+
+  document.getElementById('bulk-name-mode')?.addEventListener('change', () => {
+    syncBulkNameFieldsUI();
+    if ((document.getElementById('bulk-name-mode')?.value || 'keep') !== 'keep') {
+      document.getElementById('bulk-name-input')?.focus();
+    }
+  });
+
+  document.getElementById('bulk-name-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyBulkPrintsEdit();
+    }
+  });
+
+  document.getElementById('btn-bulk-apply')?.addEventListener('click', applyBulkPrintsEdit);
 
   document.getElementById('btn-gallery-slideshow')?.addEventListener('click', () => {
     if (!currentFilteredScreenshots.length) {
@@ -5884,9 +6298,9 @@ window.closeViewer = closeViewer;
 // 17. BOOTSTRAP DA APLICAÇÃO
 // ============================================================================
 
+document.body.classList.remove('crt-enabled');
 populateTagSelects();
 initProgressSegments();
-initCrtToggle();
 initInteractiveMascot();
 loadActiveSession();
 bindEvents();

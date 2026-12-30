@@ -772,7 +772,7 @@ button.filter-chip {
 }
 
 /* ==========================================================================
-   8. CUSTOM SCROLLBAR & OPTIONAL CRT SCANLINE OVERLAY
+   8. CUSTOM SCROLLBAR
    ========================================================================== */
 
 ::-webkit-scrollbar {
@@ -792,28 +792,6 @@ button.filter-chip {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--orange-accent);
-}
-
-/* Optional CRT Scanlines — completely off unless body has .crt-enabled */
-body.crt-enabled::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(17, 17, 30, 0) 0px,
-      rgba(17, 17, 30, 0) 2px,
-      rgba(17, 17, 30, 0.11) 3px,
-      rgba(17, 17, 30, 0.11) 4px
-    ),
-    radial-gradient(
-      circle at center,
-      rgba(17, 17, 30, 0) 68%,
-      rgba(17, 17, 30, 0.18) 100%
-    );
 }
 
 /* ==========================================================================
@@ -1144,9 +1122,39 @@ body.crt-enabled::after {
   cursor: grabbing;
 }
 
-.wb-node-note .wb-node-header {
-  background-color: rgba(17, 17, 30, 0.12);
-  color: var(--ink-black);
+.wb-node-note {
+  border-width: 2px;
+  box-shadow: 5px 6px 0px rgba(10, 10, 20, 0.85);
+}
+
+.wb-postit-strip {
+  height: 22px;
+  background-color: rgba(17, 17, 30, 0.08);
+  border-bottom: 1px solid rgba(17, 17, 30, 0.08);
+  padding: 2px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  cursor: grab;
+}
+
+.wb-postit-strip:active {
+  cursor: grabbing;
+}
+
+.wb-postit-strip .wb-node-mini-btn {
+  width: 17px;
+  height: 17px;
+  font-size: 10px;
+  opacity: 0.45;
+  background-color: rgba(255, 255, 255, 0.65);
+  transition: opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.wb-node-note:hover .wb-postit-strip .wb-node-mini-btn,
+.wb-node-note.is-selected .wb-postit-strip .wb-node-mini-btn {
+  opacity: 1;
 }
 
 .wb-note-yellow {
@@ -1217,34 +1225,40 @@ body.crt-enabled::after {
 }
 
 .wb-note-body {
-  padding: 10px;
-  min-height: 92px;
+  padding: 10px 12px 14px;
+  min-height: 118px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .wb-note-textarea {
   width: 100%;
-  min-height: 74px;
+  min-height: 98px;
   background: transparent;
-  border: 1.5px dashed rgba(17, 17, 30, 0.25);
-  padding: 6px;
+  border: none;
+  padding: 0;
   font-family: 'IBM Plex Mono', monospace;
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
   font-weight: 600;
   color: var(--ink-black);
   resize: vertical;
 }
 
-.wb-note-textarea:focus {
-  outline: none;
-  background: rgba(255, 255, 255, 0.55);
-  border-style: solid;
-  border-color: var(--ink-black);
+.wb-note-textarea::placeholder {
+  color: rgba(17, 17, 30, 0.42);
 }
 
-.wb-viewport[data-wb-tool="connect"] .wb-note-textarea {
+.wb-note-textarea:focus {
+  outline: none;
+}
+
+.wb-viewport[data-wb-tool="connect"] .wb-note-textarea,
+.wb-viewport[data-wb-tool="pen"] .wb-note-textarea,
+.wb-viewport[data-wb-tool="highlighter"] .wb-note-textarea,
+.wb-viewport[data-wb-tool="rect"] .wb-note-textarea,
+.wb-viewport[data-wb-tool="circle"] .wb-note-textarea,
+.wb-viewport[data-wb-tool="eraser"] .wb-note-textarea {
   pointer-events: none;
 }
 
@@ -1534,7 +1548,7 @@ body.crt-enabled::after {
 }
 
 /* ==========================================================================
-   12. FEATURE 8: SHAREABLE REVIEW / PLATINUM CARD (SHARE_CARD.EXE)
+   12. FEATURE 8 & BULK EDIT: VERTICAL SHARE CARD (9:16) & BULK SELECTION
    ========================================================================== */
 
 .share-card-stage {
@@ -1543,7 +1557,7 @@ body.crt-enabled::after {
     radial-gradient(circle, rgba(247, 197, 72, 0.14) 1px, transparent 1.2px);
   background-size: 20px 20px;
   border: 3px solid var(--ink-black);
-  padding: 14px;
+  padding: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1551,12 +1565,46 @@ body.crt-enabled::after {
 }
 
 .share-card-canvas {
-  width: 100%;
-  max-width: 720px;
+  width: auto;
   height: auto;
+  max-height: 62vh;
+  max-width: min(100%, 340px);
+  aspect-ratio: 9 / 16;
   border: 3px solid var(--ink-black);
-  box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.75);
+  box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.78);
   display: block;
+}
+
+.print-card-bulk-mode {
+  user-select: none;
+}
+
+.print-card-bulk-selected {
+  outline: 3px solid var(--teal-accent);
+  outline-offset: 2px;
+  box-shadow: 6px 6px 0px var(--ink-black) !important;
+}
+
+.bulk-check-indicator {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--ink-black);
+  background-color: #fffdf7;
+  color: var(--ink-black);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 2px 2px 0px var(--ink-black);
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.bulk-check-indicator.is-checked {
+  background-color: var(--teal-accent);
+  color: var(--ink-black);
+  transform: scale(1.06);
 }
 
 /* ==========================================================================

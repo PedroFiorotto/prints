@@ -16,6 +16,7 @@ import {
   setDoc,
   addDoc,
   deleteDoc,
+  writeBatch,
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -1497,9 +1498,91 @@ export function createStore({ onStateChange, onPermissionDenied, onToast } = {})
     await setDoc(printDoc(shotId), updates, { merge: true });
   }
 
+  async function bulkUpdateScreenshots(entries = []) {
+    if (!Array.isArray(entries) || entries.length === 0) return 0;
+    const now = Date.now();
+    const byId = new Map();
+    screenshotsList.forEach((s, idx) => byId.set(s.id, { shot: s, idx }));
+
+    const prepared = [];
+    for (const entry of entries) {
+      const shotId = typeof entry?.id === 'string' ? entry.id.trim() : '';
+      const partialData = entry?.patch;
+      if (!shotId || !partialData || typeof partialData !== 'object') continue;
+
+      const updates = { updatedAt: now };
+      let hasField = false;
+      if (Object.prototype.hasOwnProperty.call(partialData, 'caption') && partialData.caption !== undefined) {
+        updates.caption = String(partialData.caption);
+        hasField = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(partialData, 'tag') && partialData.tag !== undefined) {
+        const cleanTag = String(partialData.tag).trim().toUpperCase();
+        updates.tag = cleanTag || 'GAMEPLAY';
+        hasField = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(partialData, 'favorite') && partialData.favorite !== undefined) {
+        updates.favorite = Boolean(partialData.favorite);
+        hasField = true;
+      }
+      if (hasField) {
+        prepared.push({ shotId, updates });
+      }
+    }
+
+    if (prepared.length === 0) return 0;
+
+    if (storageMode === 'local') {
+      const idb = await _openIndexedDB();
+      await new Promise((resolve, reject) => {
+        const tx = idb.transaction('screenshots', 'readwrite');
+        const storeObj = tx.objectStore('screenshots');
+        prepared.forEach(({ shotId, updates }) => {
+          const hit = byId.get(shotId);
+          if (!hit) return;
+          const updated = _normalizeScreenshotRecord({
+            ...hit.shot,
+            ...updates,
+            id: shotId
+          });
+          screenshotsList[hit.idx] = updated;
+          storeObj.put(updated);
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      notifyStateChange();
+      return prepared.length;
+    }
+
+    prepared.forEach(({ shotId, updates }) => {
+      const hit = byId.get(shotId);
+      if (hit) {
+        screenshotsList[hit.idx] = _normalizeScreenshotRecord({
+          ...hit.shot,
+          ...updates,
+          id: shotId
+        });
+      }
+    });
+    notifyStateChange();
+
+    const { printDoc } = getCloudCollections();
+    const CHUNK_SIZE = 400;
+    for (let i = 0; i < prepared.length; i += CHUNK_SIZE) {
+      const slice = prepared.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      slice.forEach(({ shotId, updates }) => {
+        batch.set(printDoc(shotId), updates, { merge: true });
+      });
+      await batch.commit();
+    }
+    return prepared.length;
+  }
+
   async function saveGameWhiteboard(gameId, whiteboardData, { silent = false } = {}) {
     if (!gameId) return null;
-    const now = Date.now();
+    const now = Number(whiteboardData?.updatedAt) || Date.now();
     const normalizedWb = normalizeWhiteboardRecord({
       ...(whiteboardData || {}),
       updatedAt: now
@@ -1677,6 +1760,7 @@ export function createStore({ onStateChange, onPermissionDenied, onToast } = {})
     deleteGame,
     addScreenshot,
     updateScreenshot,
+    bulkUpdateScreenshots,
     deleteScreenshot,
     exportBackupData,
     importBackupJson
