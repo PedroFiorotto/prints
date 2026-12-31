@@ -4026,8 +4026,15 @@ async function renderShareCardCanvas() {
   const game = appState.gamesList.find((g) => g.id === currentGameId);
   if (!game) return;
 
+  const W = 1080;
+  const H = 1920;
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
   const themeKey = document.getElementById('share-card-theme')?.value || 'cloud';
-  const formatKey = document.getElementById('share-card-format')?.value || 'card';
   const includeNotes = Boolean(document.getElementById('share-card-include-notes')?.checked);
   const includeMosaic = Boolean(document.getElementById('share-card-include-mosaic')?.checked);
   const t = SHARE_CARD_THEMES[themeKey] || SHARE_CARD_THEMES.cloud;
@@ -4043,102 +4050,6 @@ async function renderShareCardCanvas() {
   const chosenPrints = (favPrintsOnly.length > 0 ? favPrintsOnly : fallbackPrints).slice(0, 3);
   const hasPrints = includeMosaic && chosenPrints.length > 0;
 
-  const isStory = formatKey === 'story';
-  const W = 1080;
-  const ww = W - 92; // 988
-  const padX = 54;
-  const iw = ww - padX * 2; // 880
-  const tbH = 88;
-
-  // Medir textos antes para calcular altura exata da janela sem sobras vazias
-  const tempCtx = canvas.getContext('2d');
-  if (!tempCtx) return;
-
-  let coverW = 460;
-  if (hasPrints && hasNotes) coverW = 290;
-  else if (hasPrints) coverW = 340;
-  else if (hasNotes) coverW = 400;
-  const coverH = Math.round(coverW * 1.5);
-
-  const titleFontSize = hasPrints ? 40 : 46;
-  const titleLineH = hasPrints ? 50 : 58;
-  tempCtx.font = `bold ${titleFontSize}px "IBM Plex Mono", monospace`;
-  const titleLines = wrapCanvasTextLines(
-    tempCtx,
-    String(game.name || 'JOGO').toUpperCase(),
-    iw - 24,
-    2
-  );
-  const titleBlockH = Math.max(1, titleLines.length) * titleLineH;
-
-  const hoursFontSize = hasPrints ? 28 : 32;
-  const hoursBlockH = hasPrints ? 40 : 46;
-
-  const starOuterR = hasPrints ? 34 : 42;
-  const starInnerR = Math.round(starOuterR * 0.46);
-  const starBlockH = starOuterR * 2 + 8;
-
-  const notesMaxLines = hasPrints ? 3 : 5;
-  tempCtx.font = '600 22px "IBM Plex Mono", monospace';
-  const noteLines = hasNotes ? wrapCanvasTextLines(tempCtx, cleanNotes, iw - 48, notesMaxLines) : [];
-  const notesBoxH = hasNotes ? 56 + noteLines.length * 31 + 18 : 0;
-
-  const printsBlockH = hasPrints
-    ? chosenPrints.length === 1
-      ? 430
-      : chosenPrints.length === 2
-        ? 300
-        : 540
-    : 0;
-
-  const topInnerPad = hasPrints ? 42 : 58;
-  const bottomInnerPad = hasPrints ? 44 : 58;
-  const gapAfterCover = hasPrints ? 34 : 46;
-  const gapAfterTitle = hasPrints ? 18 : 22;
-  const gapAfterHours = hasPrints ? 26 : 34;
-  const gapBeforeNotes = 32;
-  const gapBeforePrints = 32;
-
-  const computedWindowH =
-    tbH +
-    topInnerPad +
-    coverH +
-    gapAfterCover +
-    titleBlockH +
-    gapAfterTitle +
-    hoursBlockH +
-    gapAfterHours +
-    starBlockH +
-    (hasNotes ? gapBeforeNotes + notesBoxH : 0) +
-    (hasPrints ? gapBeforePrints + printsBlockH : 0) +
-    bottomInnerPad;
-
-  let H;
-  let wh;
-  let wy;
-  if (isStory) {
-    H = 1920;
-    wh = Math.min(H - 96, computedWindowH);
-    wy = Math.round((H - wh) / 2);
-  } else {
-    wh = computedWindowH;
-    H = wh + 96;
-    wy = 48;
-  }
-
-  if (canvas.width !== W) canvas.width = W;
-  if (canvas.height !== H) canvas.height = H;
-
-  const hintEl = document.getElementById('share-card-format-hint');
-  if (hintEl) {
-    hintEl.textContent = isStory
-      ? `Stories / Status 9:16 (${W}×${H}) ideal para tela cheia no celular!`
-      : `Card vertical (${W}×${H}) pronto para celular, WhatsApp, Discord e redes sociais!`;
-  }
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
   const loadImg = (src) =>
     new Promise((resolve) => {
       if (!src) {
@@ -4152,7 +4063,7 @@ async function renderShareCardCanvas() {
       im.src = src;
     });
 
-  // 1. Fundo Neo-90s com grade retro
+  // 1. Fundo Neo-90s Vertical (Story 9:16 — 1080x1920)
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   bgGrad.addColorStop(0, t.bg1);
   bgGrad.addColorStop(1, t.bg2);
@@ -4163,9 +4074,16 @@ async function renderShareCardCanvas() {
   for (let gx = 0; gx < W; gx += 32) ctx.fillRect(gx, 0, 1, H);
   for (let gy = 0; gy < H; gy += 32) ctx.fillRect(0, gy, W, 1);
 
-  // 2. Janela Principal Neo-OS (proporção limpa e fiel ao rascunho)
+  // 2. Janela Principal Neo-OS em formato Story 9:16
   const wx = 46;
+  const wy = 52;
+  const ww = W - 92; // 988
+  const wh = H - 104; // 1816
+  const padX = 54;
   const ix = wx + padX;
+  const iw = ww - padX * 2; // 880
+  const tbH = 88;
+
   ctx.fillStyle = '#090912';
   ctx.fillRect(wx + 14, wy + 14, ww, wh);
   ctx.fillStyle = t.cardBg;
@@ -4202,7 +4120,61 @@ async function renderShareCardCanvas() {
   });
   ctx.textAlign = 'left';
 
-  let cy = wy + tbH + topInnerPad;
+  // Dimensionar elementos com equilíbrio vertical para o Story 9:16
+  let coverW = 560;
+  if (hasPrints && hasNotes) coverW = 310;
+  else if (hasPrints) coverW = 370;
+  else if (hasNotes) coverW = 470;
+  const coverH = Math.round(coverW * 1.5);
+
+  const titleFontSize = hasPrints ? 42 : 50;
+  const titleLineH = hasPrints ? 52 : 62;
+  ctx.font = `bold ${titleFontSize}px "IBM Plex Mono", monospace`;
+  const titleLines = wrapCanvasTextLines(
+    ctx,
+    String(game.name || 'JOGO').toUpperCase(),
+    iw - 24,
+    2
+  );
+  const titleBlockH = Math.max(1, titleLines.length) * titleLineH;
+
+  const hoursFontSize = hasPrints ? 30 : 36;
+  const hoursBlockH = hasPrints ? 42 : 50;
+
+  const starOuterR = hasPrints ? 36 : 48;
+  const starInnerR = Math.round(starOuterR * 0.46);
+  const starBlockH = starOuterR * 2 + 10;
+
+  const notesMaxLines = hasPrints ? 3 : 5;
+  ctx.font = '600 22px "IBM Plex Mono", monospace';
+  const noteLines = hasNotes ? wrapCanvasTextLines(ctx, cleanNotes, iw - 48, notesMaxLines) : [];
+  const notesBoxH = hasNotes ? 56 + noteLines.length * 31 + 18 : 0;
+
+  const gapAfterCover = hasPrints ? 34 : 58;
+  const gapAfterTitle = hasPrints ? 18 : 28;
+  const gapAfterHours = hasPrints ? 26 : 44;
+  const gapBeforeNotes = 34;
+  const gapBeforePrints = 34;
+  const bottomInnerPad = 48;
+
+  const bodyTop = wy + tbH;
+  const bodyBottom = wy + wh - bottomInnerPad;
+  const availBodyH = bodyBottom - bodyTop;
+
+  let cy = bodyTop + 44;
+  if (!hasPrints) {
+    const contentH =
+      coverH +
+      gapAfterCover +
+      titleBlockH +
+      gapAfterTitle +
+      hoursBlockH +
+      gapAfterHours +
+      starBlockH +
+      (hasNotes ? gapBeforeNotes + notesBoxH : 0);
+    cy = bodyTop + Math.max(44, Math.round((availBodyH - contentH) / 2));
+  }
+
   const centerX = wx + ww / 2;
 
   // 4. CAPA centralizada (2:3) com moldura Neo-OS
@@ -6126,7 +6098,6 @@ function bindEvents() {
     if (e.target.id === 'share-card-modal') closeShareCardModal();
   });
   document.getElementById('share-card-theme')?.addEventListener('change', renderShareCardCanvas);
-  document.getElementById('share-card-format')?.addEventListener('change', renderShareCardCanvas);
   document.getElementById('share-card-include-notes')?.addEventListener('change', renderShareCardCanvas);
   document.getElementById('share-card-include-mosaic')?.addEventListener('change', renderShareCardCanvas);
   document.getElementById('btn-share-card-refresh')?.addEventListener('click', renderShareCardCanvas);

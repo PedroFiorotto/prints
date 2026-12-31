@@ -1635,13 +1635,6 @@
                 <option value="sunset">Arcade Laranja</option>
               </select>
             </label>
-            <label class="flex items-center gap-1.5">
-              <span>FORMATO:</span>
-              <select id="share-card-format" class="px-2 py-1 bg-white border-2 border-[#11111e] text-xs font-bold cursor-pointer">
-                <option value="card" selected>Card Vertical (3:4)</option>
-                <option value="story">Stories / Status (9:16)</option>
-              </select>
-            </label>
             <label class="flex items-center gap-1.5 cursor-pointer">
               <input id="share-card-include-notes" type="checkbox" class="w-4 h-4 accent-[#593e99]" />
               <span>Mostrar review / notas</span>
@@ -1657,15 +1650,15 @@
           </button>
         </div>
 
-        <!-- Preview em Alta Resolução -->
+        <!-- Preview em Alta Resolução (Story 9:16) -->
         <div class="share-card-stage">
-          <canvas id="share-card-canvas" width="1080" height="1400" class="share-card-canvas"></canvas>
+          <canvas id="share-card-canvas" width="1080" height="1920" class="share-card-canvas"></canvas>
         </div>
 
         <!-- Ações de Exportação -->
         <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <span id="share-card-format-hint" class="text-[11px] font-semibold text-[#593e99]">
-            Card vertical pronto para celular, WhatsApp, Discord e redes sociais!
+          <span class="text-[11px] font-semibold text-[#593e99]">
+            Formato Story 9:16 (1080×1920) pronto para celular, Status e redes sociais!
           </span>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="btn-share-card-copy" class="btn-cloud px-4 py-2 bg-[#f7ebd5] text-[#11111e] font-bold text-xs">

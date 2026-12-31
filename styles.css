@@ -1567,8 +1567,9 @@ button.filter-chip {
 .share-card-canvas {
   width: auto;
   height: auto;
-  max-height: 64vh;
-  max-width: min(100%, 420px);
+  max-height: 62vh;
+  max-width: min(100%, 340px);
+  aspect-ratio: 9 / 16;
   border: 3px solid var(--ink-black);
   box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.78);
   display: block;
