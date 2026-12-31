@@ -3949,11 +3949,11 @@ function drawCoverFitImage(ctx, img, x, y, w, h) {
 }
 
 const SHARE_CARD_HEADLINES = {
-  COMPLETED: '🏆 JOGO ZERADO!',
-  MASTERED: '💎 PLATINADO • 100%',
-  PLAYING: '🎮 JOGANDO AGORA',
-  PAUSED: '⏸ JOGO EM PAUSA',
-  BACKLOG: '📌 NA FILA'
+  COMPLETED: 'JOGO ZERADO',
+  MASTERED: 'JOGO PLATINADO',
+  PLAYING: 'JOGANDO AGORA',
+  PAUSED: 'JOGO PAUSADO',
+  BACKLOG: 'NA FILA'
 };
 
 function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 2) {
@@ -3985,24 +3985,159 @@ function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 2) {
   return lines;
 }
 
+function drawShareCardStar(ctx, cx, cy, outerR, innerR, isFilled, accentColor) {
+  const buildPath = (ox, oy) => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const x = cx + ox + Math.cos(angle) * r;
+      const y = cy + oy + Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+
+  if (isFilled) {
+    buildPath(4, 4);
+    ctx.fillStyle = '#11111e';
+    ctx.fill();
+  }
+
+  buildPath(0, 0);
+  ctx.fillStyle = isFilled ? accentColor : '#dfd2b8';
+  ctx.fill();
+  ctx.strokeStyle = '#11111e';
+  ctx.lineWidth = isFilled ? 4.5 : 3.5;
+  ctx.lineJoin = 'miter';
+  ctx.stroke();
+}
+
+function formatHoursLongLabel(val) {
+  const h = normalizeHours(val);
+  const numStr = formatHoursNumber(h);
+  return h === 1 ? `${numStr} HORA DE JOGO` : `${numStr} HORAS DE JOGO`;
+}
+
 async function renderShareCardCanvas() {
   const canvas = document.getElementById('share-card-canvas');
   if (!canvas || !currentGameId) return;
   const game = appState.gamesList.find((g) => g.id === currentGameId);
   if (!game) return;
 
-  if (canvas.width !== 1080) canvas.width = 1080;
-  if (canvas.height !== 1920) canvas.height = 1920;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const W = 1080;
-  const H = 1920;
   const themeKey = document.getElementById('share-card-theme')?.value || 'cloud';
+  const formatKey = document.getElementById('share-card-format')?.value || 'card';
   const includeNotes = Boolean(document.getElementById('share-card-include-notes')?.checked);
   const includeMosaic = Boolean(document.getElementById('share-card-include-mosaic')?.checked);
   const t = SHARE_CARD_THEMES[themeKey] || SHARE_CARD_THEMES.cloud;
+
+  const cleanNotes = (game.notes || '').trim();
+  const hasNotes = includeNotes && cleanNotes.length > 0;
+
+  const gamePrints = appState.screenshotsList.filter((s) => s.gameId === game.id);
+  const favPrintsOnly = [...gamePrints]
+    .filter((s) => Boolean(s.favorite))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const fallbackPrints = [...gamePrints].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const chosenPrints = (favPrintsOnly.length > 0 ? favPrintsOnly : fallbackPrints).slice(0, 3);
+  const hasPrints = includeMosaic && chosenPrints.length > 0;
+
+  const isStory = formatKey === 'story';
+  const W = 1080;
+  const ww = W - 92; // 988
+  const padX = 54;
+  const iw = ww - padX * 2; // 880
+  const tbH = 88;
+
+  // Medir textos antes para calcular altura exata da janela sem sobras vazias
+  const tempCtx = canvas.getContext('2d');
+  if (!tempCtx) return;
+
+  let coverW = 460;
+  if (hasPrints && hasNotes) coverW = 290;
+  else if (hasPrints) coverW = 340;
+  else if (hasNotes) coverW = 400;
+  const coverH = Math.round(coverW * 1.5);
+
+  const titleFontSize = hasPrints ? 40 : 46;
+  const titleLineH = hasPrints ? 50 : 58;
+  tempCtx.font = `bold ${titleFontSize}px "IBM Plex Mono", monospace`;
+  const titleLines = wrapCanvasTextLines(
+    tempCtx,
+    String(game.name || 'JOGO').toUpperCase(),
+    iw - 24,
+    2
+  );
+  const titleBlockH = Math.max(1, titleLines.length) * titleLineH;
+
+  const hoursFontSize = hasPrints ? 28 : 32;
+  const hoursBlockH = hasPrints ? 40 : 46;
+
+  const starOuterR = hasPrints ? 34 : 42;
+  const starInnerR = Math.round(starOuterR * 0.46);
+  const starBlockH = starOuterR * 2 + 8;
+
+  const notesMaxLines = hasPrints ? 3 : 5;
+  tempCtx.font = '600 22px "IBM Plex Mono", monospace';
+  const noteLines = hasNotes ? wrapCanvasTextLines(tempCtx, cleanNotes, iw - 48, notesMaxLines) : [];
+  const notesBoxH = hasNotes ? 56 + noteLines.length * 31 + 18 : 0;
+
+  const printsBlockH = hasPrints
+    ? chosenPrints.length === 1
+      ? 430
+      : chosenPrints.length === 2
+        ? 300
+        : 540
+    : 0;
+
+  const topInnerPad = hasPrints ? 42 : 58;
+  const bottomInnerPad = hasPrints ? 44 : 58;
+  const gapAfterCover = hasPrints ? 34 : 46;
+  const gapAfterTitle = hasPrints ? 18 : 22;
+  const gapAfterHours = hasPrints ? 26 : 34;
+  const gapBeforeNotes = 32;
+  const gapBeforePrints = 32;
+
+  const computedWindowH =
+    tbH +
+    topInnerPad +
+    coverH +
+    gapAfterCover +
+    titleBlockH +
+    gapAfterTitle +
+    hoursBlockH +
+    gapAfterHours +
+    starBlockH +
+    (hasNotes ? gapBeforeNotes + notesBoxH : 0) +
+    (hasPrints ? gapBeforePrints + printsBlockH : 0) +
+    bottomInnerPad;
+
+  let H;
+  let wh;
+  let wy;
+  if (isStory) {
+    H = 1920;
+    wh = Math.min(H - 96, computedWindowH);
+    wy = Math.round((H - wh) / 2);
+  } else {
+    wh = computedWindowH;
+    H = wh + 96;
+    wy = 48;
+  }
+
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
+
+  const hintEl = document.getElementById('share-card-format-hint');
+  if (hintEl) {
+    hintEl.textContent = isStory
+      ? `Stories / Status 9:16 (${W}×${H}) ideal para tela cheia no celular!`
+      : `Card vertical (${W}×${H}) pronto para celular, WhatsApp, Discord e redes sociais!`;
+  }
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
   const loadImg = (src) =>
     new Promise((resolve) => {
@@ -4017,7 +4152,7 @@ async function renderShareCardCanvas() {
       im.src = src;
     });
 
-  // 1. Fundo Neo-90s Vertical (1080x1920)
+  // 1. Fundo Neo-90s com grade retro
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   bgGrad.addColorStop(0, t.bg1);
   bgGrad.addColorStop(1, t.bg2);
@@ -4028,11 +4163,9 @@ async function renderShareCardCanvas() {
   for (let gx = 0; gx < W; gx += 32) ctx.fillRect(gx, 0, 1, H);
   for (let gy = 0; gy < H; gy += 32) ctx.fillRect(0, gy, W, 1);
 
-  // 2. Moldura Principal estilo Neo-OS (sem nome "Cloud Prints")
+  // 2. Janela Principal Neo-OS (proporção limpa e fiel ao rascunho)
   const wx = 46;
-  const wy = 52;
-  const ww = W - 92; // 988
-  const wh = H - 104; // 1816
+  const ix = wx + padX;
   ctx.fillStyle = '#090912';
   ctx.fillRect(wx + 14, wy + 14, ww, wh);
   ctx.fillStyle = t.cardBg;
@@ -4041,8 +4174,7 @@ async function renderShareCardCanvas() {
   ctx.lineWidth = 6;
   ctx.strokeRect(wx, wy, ww, wh);
 
-  // 3. Barra de Título de Conquista / Status do Jogo
-  const tbH = 84;
+  // 3. Barra Superior: "JOGO ZERADO" (ou status atual) + botões Neo-OS
   ctx.fillStyle = t.bar;
   ctx.fillRect(wx, wy, ww, tbH);
   ctx.fillStyle = '#11111e';
@@ -4051,14 +4183,13 @@ async function renderShareCardCanvas() {
   const statusKey = game.status || 'PLAYING';
   const headline = SHARE_CARD_HEADLINES[statusKey] || SHARE_CARD_HEADLINES.PLAYING;
   ctx.fillStyle = '#f7ebd5';
-  ctx.font = 'bold 26px "Press Start 2P", "IBM Plex Mono", monospace';
+  ctx.font = 'bold 28px "Press Start 2P", "IBM Plex Mono", monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(headline, wx + 28, wy + 53);
+  ctx.fillText(headline, wx + 32, wy + 57);
 
-  // Botões decorativos da janela Neo-OS
   ['-', '□', '×'].forEach((sym, i) => {
-    const bx = wx + ww - 54 - (2 - i) * 44;
-    const by = wy + 23;
+    const bx = wx + ww - 56 - (2 - i) * 44;
+    const by = wy + 25;
     ctx.fillStyle = t.cardBg;
     ctx.fillRect(bx, by, 34, 34);
     ctx.strokeStyle = '#11111e';
@@ -4071,173 +4202,64 @@ async function renderShareCardCanvas() {
   });
   ctx.textAlign = 'left';
 
-  // Preparar dados do jogo e prints favoritas
-  const padX = 46;
-  const ix = wx + padX;
-  const iw = ww - padX * 2; // 896
-  const bodyTop = wy + tbH;
-  const bodyBottom = wy + wh - 42;
+  let cy = wy + tbH + topInnerPad;
+  const centerX = wx + ww / 2;
 
-  const cleanNotes = (game.notes || '').trim();
-  const hasNotes = includeNotes && cleanNotes.length > 0;
-
-  const gamePrints = appState.screenshotsList.filter((s) => s.gameId === game.id);
-  const favPrintsOnly = [...gamePrints]
-    .filter((s) => Boolean(s.favorite))
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const fallbackPrints = [...gamePrints].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const chosenPrints = (favPrintsOnly.length > 0 ? favPrintsOnly : fallbackPrints).slice(0, 3);
-  const hasPrints = includeMosaic && chosenPrints.length > 0;
-
-  // Dimensionar capa dinamicamente para equilíbrio vertical perfeito no 9:16
-  let coverW = 300;
-  if (!hasPrints && !hasNotes) {
-    coverW = 520;
-  } else if (!hasPrints && hasNotes) {
-    coverW = 430;
-  } else if (hasPrints && !hasNotes) {
-    coverW = 336;
-  } else {
-    coverW = 286;
-  }
-  const coverH = Math.round(coverW * 1.5);
-
-  ctx.font = 'bold 40px "IBM Plex Mono", monospace';
-  const titleLines = wrapCanvasTextLines(ctx, String(game.name || 'JOGO').toUpperCase(), iw - 110, 2);
-  const titleBlockH = titleLines.length * 48;
-
-  const kpiH = hasPrints ? 132 : 164;
-  const notesMaxLines = hasPrints ? 3 : 5;
-  ctx.font = '600 22px "IBM Plex Mono", monospace';
-  const noteLines = hasNotes ? wrapCanvasTextLines(ctx, cleanNotes, iw - 48, notesMaxLines) : [];
-  const notesBoxH = hasNotes ? 58 + noteLines.length * 31 + 18 : 0;
-
-  // Se não houver vitrine de prints, centralizar verticalmente todo o conjunto
-  let cy = bodyTop + 36;
-  if (!hasPrints) {
-    const fixedContentH =
-      coverH + 28 + 42 + 22 + titleBlockH + 22 + kpiH + (hasNotes ? 26 + notesBoxH : 0);
-    const availBodyH = bodyBottom - bodyTop;
-    cy = bodyTop + Math.max(36, Math.round((availBodyH - fixedContentH) / 2));
-  }
-
-  // 4. Capa Vertical do Jogo (2:3) centralizada com sombra pixelada
-  const coverX = Math.round(wx + (ww - coverW) / 2);
-  const coverY = cy;
+  // 4. CAPA centralizada (2:3) com moldura Neo-OS
+  const coverX = Math.round(centerX - coverW / 2);
   ctx.fillStyle = '#11111e';
-  ctx.fillRect(coverX + 10, coverY + 10, coverW, coverH);
+  ctx.fillRect(coverX + 12, cy + 12, coverW, coverH);
   ctx.fillStyle = '#141236';
-  ctx.fillRect(coverX, coverY, coverW, coverH);
+  ctx.fillRect(coverX, cy, coverW, coverH);
 
   const coverImg = await loadImg(game.coverUrl || getFallbackCover(game));
   if (coverImg) {
-    drawCoverFitImage(ctx, coverImg, coverX, coverY, coverW, coverH);
+    drawCoverFitImage(ctx, coverImg, coverX, cy, coverW, coverH);
   }
   ctx.strokeStyle = '#11111e';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(coverX, coverY, coverW, coverH);
-  cy += coverH + 28;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(coverX, cy, coverW, coverH);
+  cy += coverH + gapAfterCover;
 
-  // 5. Pílulas Centralizadas: Plataforma (sem "CLOUD PRINTS") + Data
-  const rawPlat = String(game.platform || '').trim();
-  const cleanPlat =
-    rawPlat && rawPlat.toUpperCase() !== 'CLOUD PRINTS' ? rawPlat.toUpperCase().slice(0, 30) : '';
-  const dateLabel = `📅 ${new Date().toLocaleDateString('pt-BR')}`;
-
-  ctx.font = 'bold 19px "IBM Plex Mono", monospace';
-  const pills = [];
-  if (cleanPlat) {
-    pills.push({ text: cleanPlat, bg: '#593e99', fg: '#f7c548' });
-  }
-  const statusMeta = getStatusMeta(statusKey);
-  pills.push({ text: `${statusMeta.icon} ${statusMeta.label}`, bg: t.accent, fg: '#11111e' });
-  pills.push({ text: dateLabel, bg: '#fffdf7', fg: '#11111e' });
-
-  const pillGap = 14;
-  const pillH = 42;
-  const pillWidths = pills.map((p) => Math.ceil(ctx.measureText(p.text).width) + 32);
-  const totalPillsW = pillWidths.reduce((acc, w) => acc + w, 0) + pillGap * (pills.length - 1);
-  let px = Math.round(wx + (ww - totalPillsW) / 2);
-
-  pills.forEach((p, idx) => {
-    const pw = pillWidths[idx];
-    ctx.fillStyle = '#11111e';
-    ctx.fillRect(px + 3, cy + 3, pw, pillH);
-    ctx.fillStyle = p.bg;
-    ctx.fillRect(px, cy, pw, pillH);
-    ctx.strokeStyle = '#11111e';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(px, cy, pw, pillH);
-    ctx.fillStyle = p.fg;
-    ctx.textAlign = 'center';
-    ctx.fillText(p.text, px + pw / 2, cy + 28);
-    px += pw + pillGap;
-  });
-  ctx.textAlign = 'left';
-  cy += pillH + 22;
-
-  // 6. Nome do Jogo em Destaque Centralizado
+  // 5. TÍTULO centralizado
   ctx.fillStyle = '#11111e';
-  ctx.font = 'bold 40px "IBM Plex Mono", monospace';
+  ctx.font = `bold ${titleFontSize}px "IBM Plex Mono", monospace`;
   ctx.textAlign = 'center';
   titleLines.forEach((ln) => {
-    ctx.fillText(ln, wx + ww / 2, cy + 34);
-    cy += 48;
+    ctx.fillText(ln, centerX, cy + Math.round(titleFontSize * 0.85));
+    cy += titleLineH;
   });
-  ctx.textAlign = 'left';
-  cy += 22;
+  cy += gapAfterTitle;
 
-  // 7. Dupla de Destaques Principais: TEMPO QUE LEVOU + NOTA FINAL (Sem quantidade de prints!)
-  const hoursTxt = formatHoursLabel(game.hoursPlayed);
+  // 6. HORAS DE JOGO centralizado
+  const hoursLine = `⏱ ${formatHoursLongLabel(game.hoursPlayed)}`;
+  ctx.fillStyle = t.bar;
+  ctx.font = `bold ${hoursFontSize}px "IBM Plex Mono", monospace`;
+  ctx.fillText(hoursLine, centerX, cy + Math.round(hoursFontSize * 0.85));
+  cy += hoursBlockH + gapAfterHours;
+
+  // 7. 5 ESTRELAS (★★★★★) desenhadas em vetor com contorno Neo-OS
   const rating = Math.min(5, Math.max(0, Math.round(Number(game.rating) || 0)));
-  const starsTxt = rating > 0 ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : 'SEM NOTA';
-  const timeTitle =
-    statusKey === 'COMPLETED' || statusKey === 'MASTERED' ? 'TEMPO QUE LEVOU' : 'TEMPO DE JOGO';
-
-  const kpiGap = 24;
-  const kpiW = Math.floor((iw - kpiGap) / 2);
-
-  // Card 1: Tempo
-  ctx.fillStyle = '#11111e';
-  ctx.fillRect(ix + 6, cy + 6, kpiW, kpiH);
-  ctx.fillStyle = '#141236';
-  ctx.fillRect(ix, cy, kpiW, kpiH);
-  ctx.strokeStyle = '#11111e';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(ix, cy, kpiW, kpiH);
-
-  ctx.fillStyle = '#9ed8d7';
-  ctx.font = 'bold 18px "IBM Plex Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(timeTitle, ix + kpiW / 2, cy + 38);
-
-  ctx.fillStyle = '#f7c548';
-  ctx.font = 'bold 46px "IBM Plex Mono", monospace';
-  ctx.fillText(`⏱ ${hoursTxt}`, ix + kpiW / 2, cy + kpiH - 28);
-
-  // Card 2: Nota Final
-  const kx2 = ix + kpiW + kpiGap;
-  ctx.fillStyle = '#11111e';
-  ctx.fillRect(kx2 + 6, cy + 6, kpiW, kpiH);
-  ctx.fillStyle = '#fffdf7';
-  ctx.fillRect(kx2, cy, kpiW, kpiH);
-  ctx.strokeStyle = '#11111e';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(kx2, cy, kpiW, kpiH);
-
-  ctx.fillStyle = '#593e99';
-  ctx.font = 'bold 18px "IBM Plex Mono", monospace';
-  ctx.fillText(rating > 0 ? `NOTA FINAL (${rating}/5)` : 'AVALIAÇÃO', kx2 + kpiW / 2, cy + 38);
-
-  ctx.fillStyle = rating > 0 ? '#f37335' : '#8b7fb8';
-  ctx.font = rating > 0 ? 'bold 42px "IBM Plex Mono", monospace' : 'bold 30px "IBM Plex Mono", monospace';
-  ctx.fillText(starsTxt, kx2 + kpiW / 2, cy + kpiH - 30);
-
+  const starStep = Math.round(starOuterR * 2.55);
+  const firstStarX = centerX - starStep * 2;
+  const starY = cy + starOuterR;
+  for (let i = 0; i < 5; i++) {
+    drawShareCardStar(
+      ctx,
+      firstStarX + i * starStep,
+      starY,
+      starOuterR,
+      starInnerR,
+      i < rating,
+      t.accent2 || '#f7c548'
+    );
+  }
   ctx.textAlign = 'left';
-  cy += kpiH + 26;
+  cy += starBlockH;
 
-  // 8. Caixa de Review / Comentário (Opcional)
+  // 8. Caixa de Review / Notas (Opcional)
   if (hasNotes && noteLines.length > 0) {
+    cy += gapBeforeNotes;
     ctx.fillStyle = '#11111e';
     ctx.fillRect(ix + 5, cy + 5, iw, notesBoxH);
     ctx.fillStyle = '#fffdf7';
@@ -4246,32 +4268,34 @@ async function renderShareCardCanvas() {
     ctx.lineWidth = 3.5;
     ctx.strokeRect(ix, cy, iw, notesBoxH);
 
-    ctx.fillStyle = '#593e99';
+    ctx.fillStyle = t.bar;
     ctx.font = 'bold 17px "IBM Plex Mono", monospace';
-    ctx.fillText('💬 REVIEW / NOTAS:', ix + 22, cy + 34);
+    ctx.fillText('💬 REVIEW / NOTAS:', ix + 22, cy + 33);
 
     ctx.fillStyle = '#11111e';
     ctx.font = '600 22px "IBM Plex Mono", monospace';
-    let ny = cy + 70;
+    let ny = cy + 68;
     noteLines.forEach((ln) => {
       ctx.fillText(ln, ix + 22, ny);
       ny += 31;
     });
-    cy += notesBoxH + 24;
+    cy += notesBoxH;
   }
 
   // 9. Vitrine de Prints Favoritas (Opcional — até 3 prints)
   if (hasPrints) {
+    cy += gapBeforePrints;
+    const bodyBottom = wy + wh - bottomInnerPad;
     const remainingTotal = bodyBottom - cy;
-    if (remainingTotal >= 180) {
+    if (remainingTotal >= 140) {
       const sectionLabel =
-        favPrintsOnly.length > 0 ? '♥ PRINTS FAVORITAS' : '📸 MOMENTOS EM DESTAQUE';
-      ctx.fillStyle = '#593e99';
+        favPrintsOnly.length > 0 ? '♥ PRINTS FAVORITAS' : '📸 PRINTS EM DESTAQUE';
+      ctx.fillStyle = t.bar;
       ctx.font = 'bold 18px "IBM Plex Mono", monospace';
-      ctx.fillText(sectionLabel, ix, cy + 20);
-      cy += 34;
+      ctx.fillText(sectionLabel, ix, cy + 18);
+      cy += 32;
 
-      const availH = bodyBottom - cy;
+      const availH = Math.max(120, bodyBottom - cy);
       const gap = 18;
 
       const drawFramedPrint = async (shot, pxRect, pyRect, pwRect, phRect) => {
@@ -4289,22 +4313,16 @@ async function renderShareCardCanvas() {
       };
 
       if (chosenPrints.length === 1) {
-        const h1 = Math.min(504, availH);
+        const h1 = Math.min(400, availH);
         await drawFramedPrint(chosenPrints[0], ix, cy, iw, h1);
       } else if (chosenPrints.length === 2) {
-        if (availH >= 520) {
-          const eachH = Math.min(340, Math.floor((availH - gap) / 2));
-          await drawFramedPrint(chosenPrints[0], ix, cy, iw, eachH);
-          await drawFramedPrint(chosenPrints[1], ix, cy + eachH + gap, iw, eachH);
-        } else {
-          const eachW = Math.floor((iw - gap) / 2);
-          const eachH = Math.min(320, availH);
-          await drawFramedPrint(chosenPrints[0], ix, cy, eachW, eachH);
-          await drawFramedPrint(chosenPrints[1], ix + eachW + gap, cy, eachW, eachH);
-        }
+        const eachW = Math.floor((iw - gap) / 2);
+        const eachH = Math.min(265, availH);
+        await drawFramedPrint(chosenPrints[0], ix, cy, eachW, eachH);
+        await drawFramedPrint(chosenPrints[1], ix + eachW + gap, cy, eachW, eachH);
       } else {
-        const heroH = Math.max(220, Math.round((availH - gap) * 0.58));
-        const bottomH = Math.max(150, availH - gap - heroH);
+        const heroH = Math.max(180, Math.round((availH - gap) * 0.56));
+        const bottomH = Math.max(120, availH - gap - heroH);
         const bottomW = Math.floor((iw - gap) / 2);
         await drawFramedPrint(chosenPrints[0], ix, cy, iw, heroH);
         await drawFramedPrint(chosenPrints[1], ix, cy + heroH + gap, bottomW, bottomH);
@@ -6108,6 +6126,7 @@ function bindEvents() {
     if (e.target.id === 'share-card-modal') closeShareCardModal();
   });
   document.getElementById('share-card-theme')?.addEventListener('change', renderShareCardCanvas);
+  document.getElementById('share-card-format')?.addEventListener('change', renderShareCardCanvas);
   document.getElementById('share-card-include-notes')?.addEventListener('change', renderShareCardCanvas);
   document.getElementById('share-card-include-mosaic')?.addEventListener('change', renderShareCardCanvas);
   document.getElementById('btn-share-card-refresh')?.addEventListener('click', renderShareCardCanvas);
@@ -6122,7 +6141,7 @@ function bindEvents() {
       .replace(/^-|-$/g, '');
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
-    a.download = `cloud-prints-card-${slug || 'jogo'}.png`;
+    a.download = `card-${slug || 'jogo'}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
