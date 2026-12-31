@@ -4120,15 +4120,35 @@ async function renderShareCardCanvas() {
   });
   ctx.textAlign = 'left';
 
+  // Extrair plataforma e ano de lançamento a partir de game.platform (ex: "Nintendo 64 • 1998")
+  const rawPlatStr = String(game.platform || '').trim();
+  const platParts = rawPlatStr
+    .split('•')
+    .map((s) => s.trim())
+    .filter((s) => s && s.toUpperCase() !== 'CLOUD PRINTS');
+  let platformName = '';
+  let releaseYear = '';
+  if (platParts.length >= 2) {
+    platformName = platParts[0].toUpperCase().slice(0, 26);
+    releaseYear = platParts.slice(1).join(' • ').toUpperCase().slice(0, 14);
+  } else if (platParts.length === 1) {
+    if (/^\d{4}$/.test(platParts[0])) {
+      releaseYear = platParts[0];
+    } else {
+      platformName = platParts[0].toUpperCase().slice(0, 26);
+    }
+  }
+  const hasMetaPills = Boolean(platformName || releaseYear);
+
   // Dimensionar elementos com equilíbrio vertical para o Story 9:16
-  let coverW = 560;
-  if (hasPrints && hasNotes) coverW = 310;
-  else if (hasPrints) coverW = 370;
-  else if (hasNotes) coverW = 470;
+  let coverW = 530;
+  if (hasPrints && hasNotes) coverW = 290;
+  else if (hasPrints) coverW = 348;
+  else if (hasNotes) coverW = 440;
   const coverH = Math.round(coverW * 1.5);
 
-  const titleFontSize = hasPrints ? 42 : 50;
-  const titleLineH = hasPrints ? 52 : 62;
+  const titleFontSize = hasPrints ? 40 : 48;
+  const titleLineH = hasPrints ? 50 : 60;
   ctx.font = `bold ${titleFontSize}px "IBM Plex Mono", monospace`;
   const titleLines = wrapCanvasTextLines(
     ctx,
@@ -4138,10 +4158,10 @@ async function renderShareCardCanvas() {
   );
   const titleBlockH = Math.max(1, titleLines.length) * titleLineH;
 
-  const hoursFontSize = hasPrints ? 30 : 36;
-  const hoursBlockH = hasPrints ? 42 : 50;
+  const metaPillH = hasPrints ? 40 : 46;
+  const hoursPlaqueH = hasPrints ? 74 : 92;
 
-  const starOuterR = hasPrints ? 36 : 48;
+  const starOuterR = hasPrints ? 35 : 46;
   const starInnerR = Math.round(starOuterR * 0.46);
   const starBlockH = starOuterR * 2 + 10;
 
@@ -4150,29 +4170,31 @@ async function renderShareCardCanvas() {
   const noteLines = hasNotes ? wrapCanvasTextLines(ctx, cleanNotes, iw - 48, notesMaxLines) : [];
   const notesBoxH = hasNotes ? 56 + noteLines.length * 31 + 18 : 0;
 
-  const gapAfterCover = hasPrints ? 34 : 58;
-  const gapAfterTitle = hasPrints ? 18 : 28;
-  const gapAfterHours = hasPrints ? 26 : 44;
-  const gapBeforeNotes = 34;
-  const gapBeforePrints = 34;
+  const gapAfterCover = hasPrints ? 28 : 48;
+  const gapAfterTitle = hasMetaPills ? (hasPrints ? 16 : 24) : (hasPrints ? 22 : 34);
+  const gapAfterMeta = hasPrints ? 24 : 40;
+  const gapAfterHours = hasPrints ? 28 : 48;
+  const gapBeforeNotes = 32;
+  const gapBeforePrints = 32;
   const bottomInnerPad = 48;
 
   const bodyTop = wy + tbH;
   const bodyBottom = wy + wh - bottomInnerPad;
   const availBodyH = bodyBottom - bodyTop;
 
-  let cy = bodyTop + 44;
+  let cy = bodyTop + 42;
   if (!hasPrints) {
     const contentH =
       coverH +
       gapAfterCover +
       titleBlockH +
       gapAfterTitle +
-      hoursBlockH +
+      (hasMetaPills ? metaPillH + gapAfterMeta : 0) +
+      hoursPlaqueH +
       gapAfterHours +
       starBlockH +
       (hasNotes ? gapBeforeNotes + notesBoxH : 0);
-    cy = bodyTop + Math.max(44, Math.round((availBodyH - contentH) / 2));
+    cy = bodyTop + Math.max(42, Math.round((availBodyH - contentH) / 2));
   }
 
   const centerX = wx + ww / 2;
@@ -4201,14 +4223,93 @@ async function renderShareCardCanvas() {
     ctx.fillText(ln, centerX, cy + Math.round(titleFontSize * 0.85));
     cy += titleLineH;
   });
+  ctx.textAlign = 'left';
   cy += gapAfterTitle;
 
-  // 6. HORAS DE JOGO centralizado
-  const hoursLine = `⏱ ${formatHoursLongLabel(game.hoursPlayed)}`;
+  // 5B. PLATAFORMA & ANO DE LANÇAMENTO centralizados
+  if (hasMetaPills) {
+    const metaFont = hasPrints ? 19 : 22;
+    ctx.font = `bold ${metaFont}px "IBM Plex Mono", monospace`;
+    const pills = [];
+    if (platformName) {
+      pills.push({ text: platformName, bg: '#593e99', fg: '#f7c548' });
+    }
+    if (releaseYear) {
+      pills.push({ text: releaseYear, bg: '#fffdf7', fg: '#11111e' });
+    }
+    const pillGap = 14;
+    const pillPadX = hasPrints ? 22 : 28;
+    const pillWidths = pills.map((p) => Math.ceil(ctx.measureText(p.text).width) + pillPadX * 2);
+    const totalPillsW = pillWidths.reduce((acc, w) => acc + w, 0) + pillGap * (pills.length - 1);
+    let px = Math.round(centerX - totalPillsW / 2);
+
+    pills.forEach((p, idx) => {
+      const pw = pillWidths[idx];
+      ctx.fillStyle = '#11111e';
+      ctx.fillRect(px + 4, cy + 4, pw, metaPillH);
+      ctx.fillStyle = p.bg;
+      ctx.fillRect(px, cy, pw, metaPillH);
+      ctx.strokeStyle = '#11111e';
+      ctx.lineWidth = 3.5;
+      ctx.strokeRect(px, cy, pw, metaPillH);
+      ctx.fillStyle = p.fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.text, px + pw / 2, cy + metaPillH / 2 + 1);
+      px += pw + pillGap;
+    });
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    cy += metaPillH + gapAfterMeta;
+  }
+
+  // 6. TEMPO DE JOGO — Placa Neo-OS bipartida (Rótulo + Visor Digital)
+  const hoursValueTxt = formatHoursLabel(game.hoursPlayed);
+  const hoursLabelTxt =
+    statusKey === 'COMPLETED' || statusKey === 'MASTERED' ? '⏱ TEMPO QUE LEVOU' : '⏱ TEMPO DE JOGO';
+
+  const labelFont = hasPrints ? 20 : 23;
+  const valFont = hasPrints ? 34 : 42;
+  ctx.font = `bold ${labelFont}px "IBM Plex Mono", monospace`;
+  const leftW = Math.ceil(ctx.measureText(hoursLabelTxt).width) + (hasPrints ? 44 : 56);
+  ctx.font = `bold ${valFont}px "IBM Plex Mono", monospace`;
+  const rightW = Math.max(hasPrints ? 170 : 210, Math.ceil(ctx.measureText(hoursValueTxt).width) + (hasPrints ? 48 : 64));
+  const totalPlaqueW = Math.min(iw, leftW + rightW);
+  const plaqueX = Math.round(centerX - totalPlaqueW / 2);
+  const finalLeftW = Math.round((leftW / (leftW + rightW)) * totalPlaqueW);
+  const finalRightW = totalPlaqueW - finalLeftW;
+
+  // Sombra da placa
+  ctx.fillStyle = '#11111e';
+  ctx.fillRect(plaqueX + 7, cy + 7, totalPlaqueW, hoursPlaqueH);
+
+  // Compartimento esquerdo (rótulo)
   ctx.fillStyle = t.bar;
-  ctx.font = `bold ${hoursFontSize}px "IBM Plex Mono", monospace`;
-  ctx.fillText(hoursLine, centerX, cy + Math.round(hoursFontSize * 0.85));
-  cy += hoursBlockH + gapAfterHours;
+  ctx.fillRect(plaqueX, cy, finalLeftW, hoursPlaqueH);
+
+  // Compartimento direito (visor digital escuro)
+  ctx.fillStyle = '#141236';
+  ctx.fillRect(plaqueX + finalLeftW, cy, finalRightW, hoursPlaqueH);
+
+  // Divisória vertical e borda externa
+  ctx.fillStyle = '#11111e';
+  ctx.fillRect(plaqueX + finalLeftW - 2, cy, 4, hoursPlaqueH);
+  ctx.strokeStyle = '#11111e';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(plaqueX, cy, totalPlaqueW, hoursPlaqueH);
+
+  // Textos centralizados verticalmente dentro da placa
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f7ebd5';
+  ctx.font = `bold ${labelFont}px "IBM Plex Mono", monospace`;
+  ctx.fillText(hoursLabelTxt, plaqueX + finalLeftW / 2, cy + hoursPlaqueH / 2 + 1);
+
+  ctx.fillStyle = '#f7c548';
+  ctx.font = `bold ${valFont}px "IBM Plex Mono", monospace`;
+  ctx.fillText(hoursValueTxt, plaqueX + finalLeftW + finalRightW / 2, cy + hoursPlaqueH / 2 + 2);
+  ctx.textBaseline = 'alphabetic';
+  cy += hoursPlaqueH + gapAfterHours;
 
   // 7. 5 ESTRELAS (★★★★★) desenhadas em vetor com contorno Neo-OS
   const rating = Math.min(5, Math.max(0, Math.round(Number(game.rating) || 0)));
